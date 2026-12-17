@@ -19,6 +19,24 @@ dotnet tool install --global ControlR.Mcp
 
 That puts the `controlr-mcp` command on your PATH. Update it with `dotnet tool update --global ControlR.Mcp`.
 
+### Running Without Installing
+
+An MCP client can also run the package straight from NuGet each time it starts, so nothing is installed on the machine. The .NET SDK ships `dnx` for this, which is shorthand for `dotnet tool exec`. This path needs the .NET SDK, version 10.0.100 or later, in place of the runtime alone.
+
+```bash
+dnx ControlR.Mcp
+```
+
+Each start resolves the latest published version against your NuGet feeds and downloads it into the NuGet cache if it is not already there. A newer published version is picked up on the next start, where an installed tool stays on its version until you update it. Pin a version with `ControlR.Mcp@0.31.55`, and add `--prerelease` to pick up a pre-release build.
+
+From the .NET 11 SDK onward, pass `-y` to accept the prompt that asks before a package is downloaded and run. A client starts the server unattended, so it cannot answer that prompt.
+
+```bash
+dnx -y ControlR.Mcp
+```
+
+`-y` does not exist on the .NET 10 SDK, so leave it out there.
+
 ## Configuration
 
 Three environment variables, all required. The server exits at startup with a message naming the missing one if any is absent or blank.
@@ -51,6 +69,26 @@ MCP clients that speak stdio take the same server block. This is the shape for Q
 ```
 
 If a tool-host install answers `You must install .NET to run this application`, the apphost could not find the runtime through the machine's installed-location file. Add `"DOTNET_ROOT": "<sdk root>"`, for example `/opt/dotnet`, to the `env` block.
+
+If you did not install the tool, register `dnx` as the command and pass the package as an argument.
+
+```json
+{
+  "mcpServers": {
+    "controlr": {
+      "command": "dnx",
+      "args": ["-y", "ControlR.Mcp"],
+      "env": {
+        "CONTROLR_BASE_URL": "https://controlr.example.com",
+        "CONTROLR_PAT": "your-personal-access-token",
+        "CONTROLR_TENANT_ID": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+      }
+    }
+  }
+}
+```
+
+Drop `-y` from `args` on the .NET 10 SDK.
 
 ## Tools
 
