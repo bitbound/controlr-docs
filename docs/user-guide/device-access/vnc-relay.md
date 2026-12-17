@@ -11,6 +11,7 @@ Access requires the `device.vnc-relay.connect` permission. It gates the menu ent
 
 ## Prerequisites
 
+- The server has `AppOptions:PublicBaseUrl` set to its public URL. The server builds the address the device connects back to from that setting, and a session request fails without it, with "This server has no configured public URL, so it cannot tell the device where to connect."
 - A VNC server must already be running on the target device and accepting connections from loopback/localhost. ControlR never starts one for you
 - Configure that VNC server to listen on localhost (127.0.0.1) only, for security
 - The `device.vnc-relay.connect` permission for your account
@@ -30,7 +31,7 @@ Access requires the `device.vnc-relay.connect` permission. It gates the menu ent
 
 ## How the Relay Works
 
-Each session gets a random session ID and a shared access token. The page opens the viewer leg as an authenticated user, and the agent opens the responder leg. The server pairs the two WebSocket connections and pumps bytes both ways, so no inbound port is needed on the device. Each leg has 20 seconds to arrive before the relay gives up on the pairing. A connection can ask to wait longer, up to a ceiling of 120 seconds.
+Each session gets a random session ID and a shared access token. The page opens the viewer leg as an authenticated user, and the agent opens the responder leg. The server pairs the two WebSocket connections and pumps bytes both ways, so no inbound port is needed on the device. The address the device connects back to is built by the server from `PublicBaseUrl`, never from anything the viewer sends. Each leg has 30 seconds to arrive before the relay gives up on the pairing. A connection can ask to wait longer, up to a ceiling of 120 seconds.
 
 ## Security
 

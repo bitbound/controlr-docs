@@ -102,18 +102,18 @@ A customer is a named grouping inside a tenant, not a tenant. It sits below the 
 
 ## Invitations
 
-Tenant administrators invite users into their own tenant from the **Invitations** page (`/invite`). The page requires the `tenant.users.write` permission.
+Tenant administrators invite users into their own tenant from the Users page (`/users`), which requires the `tenant.users.read` permission to open and `tenant.users.write` to create or delete invitations. The Invitations grid on that page lists the pending invites.
 
 The mechanism is a share URL, not an email:
 
-1. Enter an email address. Creating the invite immediately creates a user account in your tenant with a random password nobody sees, plus an activation code.
-2. Copy the returned confirmation URL, which has the form `/invite-confirmation/{activationCode}`.
+1. Click **Create** and enter an email address. Creating the invite immediately creates a user account in your tenant with a random password nobody sees, plus an activation code.
+2. Copy the returned confirmation URL from the **Invite URL** column, which has the form `/invite-confirmation/{activationCode}`.
 3. Send that URL to the person yourself. ControlR does not email invitations.
 4. The invitee opens the URL while signed out, enters their email and a new password, and the server matches the pair to the pending invite.
 
 Redemption sets the password on the account that the invite already created, moves it into the tenant, clears stale grants, and applies the **Self Service** baseline. The activation code in the URL is the only credential, so treat the URL as a secret. Deleting an invite also deletes the account it created.
 
-Invitation URLs are tied to one tenant and cannot be redeemed into another.
+Invitation URLs are tied to one tenant and cannot be redeemed into another. Invitations are unavailable while single sign-on is enabled, because accounts are created by the identity provider. See [Invitations](/docs/user-guide/invitations).
 
 ## Permissions Across Tenants
 

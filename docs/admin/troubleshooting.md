@@ -23,9 +23,11 @@ The second is the `appsettings.json` file in the agent's settings directory. The
 
 | Platform | Settings file |
 |----------|---------------|
-| Windows | `C:\ProgramData\ControlR\{instance-id}\appsettings.json` |
-| Linux and macOS, elevated install | `/etc/controlr/{instance-id}/appsettings.json` |
-| Linux and macOS, per-user install | `~/.controlr/{instance-id}/appsettings.json` |
+| Windows | `C:\ProgramData\Bitbound\ControlR\{instance-id}\appsettings.json` |
+| Linux and macOS, elevated install | `/etc/bitbound/controlr/{instance-id}/appsettings.json` |
+| Linux and macOS, per-user install | `~/.bitbound/controlr/{instance-id}/appsettings.json` |
+
+An install that predates the publisher directory keeps its settings at the old paths, `C:\ProgramData\ControlR\...`, `/etc/controlr/...`, and `~/.controlr/...`, until its next automatic update moves it. See [Upgrading](/docs/admin/upgrading).
 
 ```json
 {
@@ -138,6 +140,8 @@ The server writes to standard output, so the log location depends on how it runs
 | Docker Compose | `docker logs controlr` |
 | Native Linux install | `journalctl -u controlr -n 200 --no-pager` |
 
+The server can also write its log to a file. Set `ControlR_ServerLogging__LogDirectory` to a directory and it writes `LogFile{date}.log` there, one file per day, kept for `ControlR_ServerLogging__LogRetention` (7 days by default). The Docker Compose files mount a volume for it. See [Server Log Files](/docs/configuration#server-log-files).
+
 Raise the level with the same `Logging:LogLevel` keys the shipped configuration uses. The environment variable for the overall floor is `ControlR_Logging__LogLevel__Default`, and the full key table is in [Configuration](/docs/configuration). The per-category `Microsoft.AspNetCore.HttpOverrides` key is the one to raise when the server mistrusts a reverse proxy's forwarded headers. Restart the container or the `controlr` service after a change.
 
 ### First Start Exits Once
@@ -150,10 +154,13 @@ A server that cannot reach its database at startup exits instead of starting deg
 
 ### Agent Registration Rejections
 
-When an agent never appears in the dashboard and the clock is synchronized, the installer key is the usual cause, and the server logs why. Search the server logs for these strings:
+When an agent never appears in the dashboard and the clock is synchronized, the installer key is the usual cause, and both sides log why. The server logs `Invalid installer key.` for any key it refuses. The installer log on the device names the specific reason, which is one of:
 
-- `Invalid installer key.`
+- `Key not found`
 - `Invalid key secret`
-- `Key has expired or is otherwise invalid`
+- `Key has been revoked`
+- `Key has been revoked and its agents are being uninstalled`
+- `Key has no allowed installs remaining`
+- `Key has expired`
 
-A match names the rejected credential path. Re-issue a key and reinstall the agent. The agent-side view of the same failure is [Agent Not Showing in Dashboard](#agent-not-showing-in-dashboard).
+A revoked key stops installing new agents, and a revocation that carries the uninstall policy also removes the agents already installed with the key. See [Installer Keys](/docs/user-guide/installer-keys#revoking-a-key). Re-issue a key and reinstall the agent. The agent-side view of the same failure is [Agent Not Showing in Dashboard](#agent-not-showing-in-dashboard).

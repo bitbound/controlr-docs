@@ -20,7 +20,7 @@ The double underscore (`__`) is the nesting separator. It becomes a colon intern
 - `ControlR_AppOptions__SmtpHost` maps to `AppOptions:SmtpHost`
 - `ControlR_AppOptions__CorsAllowedOrigins__0` sets the first item in the `CorsAllowedOrigins` array
 
-Section names are load-bearing. Only keys that live under `AppOptions` take the `AppOptions__` segment. `KeyProtectionOptions`, `Bootstrap`, `ServerLifecycle`, `DeveloperOptions`, `AspireDashboard`, `Logging`, `AzureMonitor`, `AllowedHosts`, and the `POSTGRES_*` keys are root sections. A key placed under the wrong section binds nothing and fails silently.
+Section names are load-bearing. Only keys that live under `AppOptions` take the `AppOptions__` segment. `KeyProtectionOptions`, `Bootstrap`, `ServerLifecycle`, `DeveloperOptions`, `AspireDashboard`, `Oidc`, `ServerLogging`, `ExperimentalFeatures`, `RedisOptions`, `Logging`, `AzureMonitor`, `AllowedHosts`, and the `POSTGRES_*` keys are root sections. A key placed under the wrong section binds nothing and fails silently.
 
 ## Docker Secrets
 
@@ -54,19 +54,20 @@ The shipped `appsettings.json` supplies the defaults below. Startup throws when 
 
 The main application settings section. It is bound from the `AppOptions` section, so the environment variable form is always `ControlR_AppOptions__<Key>`.
 
-The Default column shows what an operator actually gets. Most keys are set explicitly in the shipped `appsettings.json`. Five keys are absent from that file and fall back to the C# initializer: `AuthorizationChangeLogRetentionDays` (365), `ExternalUserCleanupAfterDays` (30), `LogonTokenGrantCleanupAfterDays` (21), `ServiceAccountAuthFailureLimit` (5), and `ServiceAccountAuthFailureWindowMinutes` (5). String options ship as empty strings, which read the same as unset.
+The Default column shows what an operator actually gets. Most keys are set explicitly in the shipped `appsettings.json`. Five keys are absent from that file and fall back to the C# initializer: `AuditLogRetentionDays` (365), `ExternalUserCleanupAfterDays` (30), `LogonTokenGrantCleanupAfterDays` (21), `ServiceAccountAuthFailureLimit` (5), and `ServiceAccountAuthFailureWindowMinutes` (5). String options ship as empty strings, which read the same as unset.
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
 | `ControlR_AppOptions__AgentClockSkewTolerance` | TimeSpan? | `00:01:00` | Max allowed time difference between agent's signed timestamp and server time. `null` disables verification |
 | `ControlR_AppOptions__AgentInstallerKeyHistoryDays` | int | `90` | Days to retain installer key usage history. `<= 0` retains indefinitely |
+| `ControlR_AppOptions__AuditLogRetentionDays` | int | `365` | Days to keep audit log entries. A background service prunes older rows. `<= 0` disables pruning |
 | `ControlR_AppOptions__AuthenticatorIssuerName` | string? | `ControlR` | Name shown in TOTP authenticator apps for 2FA setup |
-| `ControlR_AppOptions__AuthorizationChangeLogRetentionDays` | int | `365` | Days to keep authorization change log entries. A background service prunes older rows. `<= 0` disables pruning |
 | `ControlR_AppOptions__CorsAllowedOrigins__N` | string[] | `[]` | Array of allowed origins for CORS. Index by `N` (0, 1, 2...). Used only when `EnableCors` is `true` |
 | `ControlR_AppOptions__DefaultThemeMode` | ThemeMode | `Dark` | Default theme for unauthenticated users. Accepts `Auto`, `Light`, or `Dark`, case-insensitive. The shipped `appsettings.json` sets `Dark`, and that is what a running server uses. The C# default is the enum zero value, `Auto`, and applies only if the key is removed from configuration entirely. Authenticated users have their own per-user theme preference |
 | `ControlR_AppOptions__DisableDesktopPreview` | bool | `false` | Hides the Desktop Preview button on the Remote Control page and makes the desktop preview endpoint refuse requests |
 | `ControlR_AppOptions__DisableEmailSending` | bool | `false` | Disables ALL email sending (account confirmation, password reset, etc.) |
 | `ControlR_AppOptions__DisableFirstUserSelfRegistration` | bool | `false` | Disables the one-time first-user self-registration bootstrap. Set `true` with `EnablePublicRegistration: false` for service-account-only deployments. Independent of `EnablePublicRegistration` |
+| `ControlR_AppOptions__DisableLocalAuth` | bool | `false` | Refuses local passwords, passkeys, and local registration, leaving the configured external providers as the only interactive sign-in methods. Personal access tokens, logon tokens, service accounts, and agent signatures are unaffected. Recovery from an unreachable provider is to set this back to `false` and restart |
 | `ControlR_AppOptions__DisableMainUi` | bool | `false` | Hides the main UI. Only the device access pages remain; every other page route, including the account pages, renders not-found, and unauthenticated visits to a gated page land on a chrome-free `/unauthorized` sign-in page. API endpoints are unaffected. For instances an external application manages through the API |
 | `ControlR_AppOptions__DockerGatewayIp` | string? | None | A single IP address that is added to `KnownProxies` at startup. The shipped `appsettings.json` is an empty string, which adds nothing, and there is no gateway default in source. A value that does not parse as an IP address is logged and skipped. The repo `docker-compose.yml` sets `::ffff:172.29.0.1` to match its fixed `172.29.0.0/16` network, so a compose deployment gets that value |
 | `ControlR_AppOptions__EnableCloudflareProxySupport` | bool | `false` | Fetches Cloudflare's `ips-v4` and `ips-v6` lists at startup and adds both ranges to `KnownNetworks`. Each list is fetched on its own, and a Cloudflare endpoint that is unreachable or returns an error status aborts startup. See [Reverse Proxy](/docs/admin/reverse-proxy) |
@@ -88,12 +89,14 @@ The Default column shows what an operator actually gets. Most keys are set expli
 | `ControlR_AppOptions__KnownProxies__N` | string[] | `[]` | Specific proxy IP addresses trusted for forwarded headers. Index by `N` |
 | `ControlR_AppOptions__LogonTokenGrantCleanupAfterDays` | int | `21` | Days after which orphaned logon-token permission grant rows are deleted by a background service. Keep it above the longest token lifetime plus the longest session lifetime. `<= 0` disables cleanup |
 | `ControlR_AppOptions__MaxFileTransferSize` | long | `104857600` | Max file transfer size in bytes (100 MiB). **Use a negative value for unlimited.** The server treats `<= 0` as unlimited, but the web client treats only `< 0` as unlimited. A value of exactly `0` makes the browser reject every upload and every download of a non-empty file before it sends a request. Also sets the multipart body length limit |
+| `ControlR_AppOptions__MaxScriptResultSize` | long | `104857600` | Largest request body accepted when a device uploads a finished script result (100 MiB). `<= 0` removes the limit. Only relevant with the experimental scripting feature on |
 | `ControlR_AppOptions__MicrosoftClientId` | string? | None | Microsoft OAuth client ID |
 | `ControlR_AppOptions__MicrosoftClientSecret` | string? | None | Microsoft OAuth client secret |
 | `ControlR_AppOptions__PersistPasskeyLogin` | bool | `false` | Makes passkey login equivalent to "remember me" |
 | `ControlR_AppOptions__PublicBaseUrl` | string? | None | The absolute URL this server is reachable at by its users, e.g. `https://controlr.example.com`. Every link the server hands to someone else to open is built from it. See Outbound links and the public origin below |
 | `ControlR_AppOptions__RequireUserEmailConfirmation` | bool | `false` | Users must confirm email before logging in. Requires SMTP |
 | `ControlR_AppOptions__RequireUserUniqueEmail` | bool | `true` | Whether each user must have a unique email address across all tenants |
+| `ControlR_AppOptions__SignInSessionExpirationHours` | int | `12` | How long a browser sign-in stays valid, counted from the moment the user signed in. The session is not extended by activity, so a signed-in browser passes the sign-in checks again once this many hours have passed. Values below one hour use the `12`-hour default. "Remember me" and `PersistPasskeyLogin` decide whether a session survives closing the browser, not how long it lives |
 | `ControlR_AppOptions__ServiceAccountAuthFailureLimit` | int | `5` | Maximum failed `x-api-key` authentication attempts allowed per rate-limit window. Tracked separately per source IP and per credential. `0` or less does not turn the limiter off. It lets one failure through, then rejects that IP or credential for the rest of the window |
 | `ControlR_AppOptions__ServiceAccountAuthFailureWindowMinutes` | int | `5` | Fixed window size (minutes) for the service-account authentication rate limiter. Failed attempts stay counted for this long |
 | `ControlR_AppOptions__ServiceAccountCredentialCleanupAfterDays` | int | `30` | Days after which revoked or expired service account credentials are permanently deleted by a background service. Covers server-scoped and tenant-scoped credentials. `<= 0` disables cleanup |
@@ -129,6 +132,24 @@ The server prints a warning at startup naming all three. Set `PublicBaseUrl` to 
 - The web client substitutes `long.MaxValue` only when the value is less than zero. It compares file sizes against the raw value otherwise.
 
 A limit of exactly `0` therefore lets the server accept a transfer while the browser blocks it. Use `-1` for unlimited.
+
+## Single Sign-On (OpenID Connect)
+
+Root section `Oidc`. The server signs in through any OpenID Connect provider, optionally limited to an allow-list of groups or roles. The provider reads nothing until `Authority`, `ClientId`, and `ClientSecret` are all set, so an instance that leaves the section alone has no single sign-on.
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `ControlR_Oidc__Authority` | string? | None | The authority to sign in against, such as `https://keycloak.example.com/realms/controlr`. Its well-known configuration must be reachable by the server. A first sign-in from an account the server has never seen creates that account, joining the existing tenant or creating the first one. Public registration cannot be enabled alongside single sign-on; with both on, the server refuses to start |
+| `ControlR_Oidc__ClientId` | string? | None | The client ID registered for this server at the authority |
+| `ControlR_Oidc__ClientSecret` | string? | None | The client secret registered for this server at the authority. Store it as a secret, not in plaintext |
+| `ControlR_Oidc__DisplayName` | string? | `Single Sign-On` | The label the login page shows for the provider |
+| `ControlR_Oidc__EnableRpInitiatedLogout` | bool | `true` | Ends the identity-provider session on sign-out through its end-session endpoint. Turn this off only for an authority that cannot support OIDC RP-Initiated Logout |
+| `ControlR_Oidc__GroupsClaim` | string | `groups` | Names the claim that carries the identity's group or role membership. Set this to whatever the authority actually emits, such as `roles` or `appRoles`. Only a top-level claim is read, so an authority that nests membership, such as Keycloak's `realm_access.roles`, needs a provider-side mapper that emits a flat claim |
+| `ControlR_Oidc__RequiredGroups__N` | string[] | `[]` | Restricts sign-in to identities whose membership claim contains at least one of these values. An empty list admits every identity the authority authenticates. The restriction covers sign-in, first-time registration, and account linking, and a refused identity creates no account. An authority that reports group overage instead of listing the groups refuses the sign-in and says so. Authorities that release the membership claim only when a scope asks for it need that scope listed in `Scopes` |
+| `ControlR_Oidc__RequireHttpsMetadata` | bool | `true` | Whether the authority's metadata endpoint must use HTTPS. Set to `false` only for a LAN-only authority served over plain HTTP |
+| `ControlR_Oidc__Scopes__N` | string[] | `openid profile email` | The OAuth scopes the server requests from the authority. The default keeps `email` because an authority that omits it leaves the sign-up form blank |
+
+Set `AppOptions:DisableLocalAuth` to `true` to turn off password and passkey sign-in and local registration, so only the external providers can sign in. See the [Authentication Guide](/docs/authentication-guide#external-authentication-providers).
 
 ## Host Filtering
 
@@ -232,6 +253,28 @@ An agent whose device is already enrolled keeps the tenant recorded on its devic
 
 So this is a development and load-testing tool, not a way to skip installer keys in production. Never enable it on a server that users can reach. Multi-tenant deployments must use installer keys, which carry an explicit tenant.
 
+## Experimental Features
+
+Root section `ExperimentalFeatures`. Gates for features that are still incomplete. Each flag defaults to off, which hides the feature's navigation, pages, and assignable permissions. Enabling a flag is an explicit opt-in to a feature that may not work yet. It is not a supported production configuration.
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `ControlR_ExperimentalFeatures__EnableScripting` | bool | `false` | Shows the scripting feature: script library, schedules, and the script execution permissions |
+| `ControlR_ExperimentalFeatures__EnableFlashAssist` | bool | `false` | Shows the Flash Assist feature, a one-time-code way to request remote control of a customer's device |
+
+A disabled flag hides the feature's permissions from the assignable catalog, so the Permissions page cannot grant them while the flag is off. Grants that name them are never deleted or blocked, and the API evaluates them. Enabling the flag is what reveals the feature's screens.
+
+## Redis
+
+Root section `RedisOptions`. An optional Redis backplane for state that has to survive beyond one process. It is groundwork for horizontal scaling in a future release. Enabling it does not make the server safe to run behind two nodes.
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `ControlR_RedisOptions__Enabled` | bool | `false` | When `true`, registers the connection multiplexer and the `redis` health check. When `false`, the server starts with no Redis present |
+| `ControlR_RedisOptions__ConnectionString` | string? | None | StackExchange.Redis connection string, for example `redis:6379,password=secret,ssl=true`. Required when `Enabled` is `true`. Store it as a secret |
+
+When Redis is enabled, a down or slow Redis costs the `/health` request at most one second, because the server forces short connection and timeout keywords on the connection.
+
 ## Logging Configuration
 
 ControlR uses ASP.NET Core's standard logging levels. `Logging` is a root configuration section. Configure specific log sources:
@@ -243,6 +286,17 @@ ControlR uses ASP.NET Core's standard logging levels. `Logging` is a root config
 | `ControlR_Logging__LogLevel__Microsoft.AspNetCore.HttpLogging` | Log level for HTTP logging middleware |
 | `ControlR_Logging__LogLevel__Microsoft.AspNetCore.HttpOverrides` | Log level for forwarded headers middleware (set to `Debug` to troubleshoot proxy trust issues) |
 | `ControlR_Logging__LogLevel__Microsoft.EntityFrameworkCore.Database` | Log level for EF Core database operations |
+
+## Server Log Files
+
+Root section `ServerLogging`. The web server can write its log files to a directory you set. Console and OTLP output stay configured through the `Logging` section and the OpenTelemetry exporter variables. The Docker Compose files mount a volume for the log directory.
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `ControlR_ServerLogging__LogDirectory` | string? | None | Directory the rolling log file is written to, named `LogFile{date}.log`, one per day. Empty in the shipped `appsettings.json`, which means no file output |
+| `ControlR_ServerLogging__LogRetention` | TimeSpan | `7.00:00:00` | How long daily log files are kept before the sink deletes them |
+
+A file log sink that fails to open reports it to a `ControlR.SelfLog.txt` beside the log instead of falling silent.
 
 ## OpenTelemetry Configuration
 
@@ -308,9 +362,9 @@ The agent rewrites only the `AppOptions` node of the file. Hand-added `InstanceO
 
 | Platform | Elevated (root/SYSTEM) | Non-elevated (user) |
 |----------|----------------------|---------------------|
-| Windows | `C:\ProgramData\ControlR\<instanceId>\appsettings.json` | N/A |
-| Linux | `/etc/controlr/<instanceId>/appsettings.json` | `~/.controlr/<instanceId>/appsettings.json` |
-| macOS | `/etc/controlr/<instanceId>/appsettings.json` | `~/.controlr/<instanceId>/appsettings.json` |
+| Windows | `C:\ProgramData\Bitbound\ControlR\<instanceId>\appsettings.json` | N/A |
+| Linux | `/etc/bitbound/controlr/<instanceId>/appsettings.json` | `~/.bitbound/controlr/<instanceId>/appsettings.json` |
+| macOS | `/etc/bitbound/controlr/<instanceId>/appsettings.json` | `~/.bitbound/controlr/<instanceId>/appsettings.json` |
 
 ## Example: Complete Docker Compose Configuration
 

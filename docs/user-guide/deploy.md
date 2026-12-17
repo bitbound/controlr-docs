@@ -19,24 +19,18 @@ The page shows no install scripts until it has an installer key secret. It opens
 
 ### Create New Key
 
-| Field | Applies to |
-|-------|------------|
-| **Key Type** | Radio group with **Usage-Based**, **Time-Based**, and **Persistent**. Nothing is preselected, so pick one before generating |
-| **Friendly Name (Optional)** | Any key type |
-| **Total uses allowed** | **Usage-Based** only, minimum 1 |
-| **Expiration Date**, **Expiration Time** | **Time-Based** only |
+| Field | Description |
+|-------|-------------|
+| **Friendly Name (Optional)** | Optional name for the key |
+| **Limit the number of installs** | Check it to cap the key, then enter **Total installs allowed** (minimum 1). Each install consumes one use |
+| **Limit the key lifetime** | Check it to end the key at a moment, then set **Expiration Date** and **Expiration Time** |
+| **Revocation Policy** | **Block device sign-in when revoked**, **Uninstall its agents when revoked**, and **Remove the key the next time it is checked after it expires or runs out of uses**. See [Installer Keys](/docs/user-guide/installer-keys#revoking-a-key) for what each does |
 
-The key types behave as follows:
-
-- **Usage-Based**: the key works for the number of installs you allow. The server also stamps an expiration 24 hours after creation. The page states the key expires after the chosen number of uses or after 24 hours, whichever comes first. Each install consumes one use.
-- **Time-Based**: the key works until the date and time you set. Both values are required and must be in the future. The page pre-fills one hour from now.
-- **Persistent**: the key never expires and is not consumed by use.
-
-Click **Generate Key**. For time-based and usage-based keys, the page later repeats the expiry in an alert above the scripts.
+A key with no limit checked installs devices until it is revoked. Click **Generate Key**. Once the scripts appear, an alert above them repeats the key's limits and revocation policies.
 
 ### Use Existing Key
 
-The key secret is stored as a hash, so the page cannot read a previous secret back for you. You have to supply it. Pick the key in **Select Key** and type the secret into **Key Secret**, then click **Use Key**. The dropdown shows each entry as `Friendly Name (KeyType) - Id`, or `Unnamed Key (KeyType) - Id` when no friendly name was set. The list contains the keys you created. With `installer-key.others.read`, or when authenticated as a server principal, it contains every non-expired key in the tenant.
+The key secret is stored as a hash, so the page cannot read a previous secret back for you. You have to supply it. Pick the key in **Select Key** and type the secret into **Key Secret**, then click **Use Key**. The dropdown shows each entry as `Friendly Name (limits) - Id`, where limits reads `no limits`, the install count, the expiration, or both, or `Unnamed Key` when no friendly name was set. The list contains the keys you created. With `installer-key.others.read`, or when authenticated as a server principal, it contains every key in the tenant.
 
 ### Save the secret
 

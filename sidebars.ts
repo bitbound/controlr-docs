@@ -98,6 +98,7 @@ const sidebars: SidebarsConfig = {
         'api/scalar-api-browser',
         'api-reference/endpoints',
         'api-reference/nuget-packages',
+        'api-reference/mcp-server',
       ],
     },
     'faq',

@@ -16,6 +16,7 @@ The release pipeline packs the following project ids. Each is a valid `dotnet ad
 | Package | What it is |
 |---|---|
 | `ControlR.ApiClient` | Typed client for the REST API. Details below. |
+| `ControlR.Mcp` | The stdio MCP server, published as a .NET global tool. See [MCP Server](/docs/api-reference/mcp-server). |
 | `ControlR.Viewer.Avalonia` | Embeddable Avalonia viewer control. Details below. |
 | `ControlR.Libraries.Avalonia` | Avalonia UI utilities shared by ControlR's desktop apps. Details below. |
 | `ControlR.Libraries.Api.Contracts` | DTOs and hub contracts shared by the API client and the server. Reference this if you write your own HTTP client and want the same types. |

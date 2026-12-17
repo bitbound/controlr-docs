@@ -13,7 +13,7 @@ ControlR authenticates every request through one dynamic authentication policy s
 4. **Personal Access Token (PAT)**: long-lived, per-user tokens sent in the `x-personal-token` header.
 5. **Service Account credential**: non-interactive identities sent in the `x-api-key` header. Both server-kind and tenant-kind accounts use this header, and a tenant-kind account is confined to its own tenant.
 
-External identity providers (Microsoft, GitHub) and passkeys (WebAuthn) are part of the cookie sign-in flow. They do not produce bearer tokens, and they are not available to the machine-to-machine schemes.
+External identity providers (Microsoft, GitHub, and any OpenID Connect authority you configure), and passkeys (WebAuthn) are part of the cookie sign-in flow. They do not produce bearer tokens, and they are not available to the machine-to-machine schemes.
 
 ## Dynamic Authentication Scheme
 
@@ -46,7 +46,9 @@ This is the default. Users land on the login page, submit credentials, and recei
 4. Alternatively, choose **Sign in with a passkey** to skip the password, or use a configured external provider.
 5. An authentication cookie is set for the session.
 
-**Logout:** use the logout button in the UI, or `POST /api/auth/logout`.
+A browser sign-in stays valid for 12 hours by default, counted from the moment of sign-in and not extended by activity (`ControlR_AppOptions__SignInSessionExpirationHours`). At expiry the browser passes the sign-in checks again, so an account an identity provider removes stops working within that window instead of staying signed in. "Remember me" and `PersistPasskeyLogin` decide whether a session survives closing the browser, not how long it lives.
+
+**Logout:** use the logout button in the UI, or `POST /api/auth/logout`. With single sign-on configured, logout also ends your session with the identity provider, unless `Oidc:EnableRpInitiatedLogout` is `false`.
 
 ## 2. Bearer Token Authentication (Interactive Login)
 
@@ -126,10 +128,13 @@ The handler validates and consumes the token in the same call, so a logon token 
 |---|---|
 | Microsoft Account | `ControlR_AppOptions__MicrosoftClientId`, `ControlR_AppOptions__MicrosoftClientSecret` |
 | GitHub OAuth | `ControlR_AppOptions__GitHubClientId`, `ControlR_AppOptions__GitHubClientSecret` |
+| Any OpenID Connect authority | `ControlR_Oidc__Authority`, `ControlR_Oidc__ClientId`, `ControlR_Oidc__ClientSecret`, plus the optional keys in the [Configuration reference](/docs/configuration#single-sign-on-openid-connect) |
 
-Set both a Client ID and a Client Secret to make the provider appear on the login page.
+Set both a Client ID and a Client Secret to make the provider appear on the login page. The OpenID Connect provider reads nothing until all three of its keys are set, and its login button carries the `Oidc:DisplayName` label, "Single Sign-On" by default. It can be limited to an allow-list of groups or roles with `Oidc:RequiredGroups`, and a first sign-in from an account the server has never seen creates that account, joining the existing tenant or creating the first one. Public registration and single sign-on cannot both be enabled; with both on, the server refuses to start.
 
-An external sign-in does not silently attach itself to an existing account. The server looks for a user who already has a login for that provider and provider key, and signs that user in. If nobody has linked it, the visitor is shown a registration form, which creates a new account and a new tenant through the public-registration path. That path is refused when registration is closed, so close signup before you enable a provider if you do not want new tenants appearing. Existing users link an external account themselves from **Manage account** → **External logins**. See [Configuration](/docs/configuration) for setup details.
+Set `ControlR_AppOptions__DisableLocalAuth` to `true` to refuse local passwords, passkeys, and local registration, so only the external providers can sign in. Personal access tokens, logon tokens, service accounts, and agent signatures are unaffected. If the provider becomes unreachable, set the flag back to `false` and restart to recover.
+
+An external sign-in through Microsoft or GitHub does not silently attach itself to an existing account. The server looks for a user who already has a login for that provider and provider key, and signs that user in. If nobody has linked it, the visitor is shown a registration form, which creates a new account and a new tenant through the public-registration path. That path is refused when registration is closed, so close signup before you enable a provider if you do not want new tenants appearing. Existing users link an external account themselves from **Manage account** → **External logins**. See [Configuration](/docs/configuration) for setup details.
 
 ## Two-Factor Authentication (2FA)
 
@@ -155,7 +160,7 @@ Two different bootstraps exist, and they use different credentials.
 
 ControlR uses a fine-grained, scope-based permission system instead of fixed roles. Each capability is a namespaced permission (e.g. `device.read`, `tenant.users.write`) granted to a principal (user, user group, service account, personal access token, or logon token) at a specific scope (server, tenant, customer, device group, device, or user group). Most policies are tenant-scoped and resolve against the caller's own tenant claim. An explicit deny always overrides allow.
 
-To make broad grants easy, ControlR provides named **presets**, which are curated bundles of related permissions. The seven presets are Server Administrator, Tenant Administrator, Device Superuser, Agent Installer, Installer Key Manager, Service Account Manager, and Self Service. Self Service is seeded automatically for every new user, including one created through an external login, and it covers that user's own personal access tokens. Applying a preset grants all of its permissions at the appropriate scope.
+To make broad grants easy, ControlR provides named **presets**, which are curated bundles of related permissions. The eight presets are Server Administrator, Tenant Administrator, Device Superuser, Agent Installer, Installer Key Manager, Scripts Manager, Service Account Manager, and Self Service. Self Service is seeded automatically for every new user, including one created through an external login, and it covers that user's own personal access tokens and personal script library. Applying a preset grants all of its permissions at the appropriate scope.
 
 Permissions are managed through the **Permissions** page (`/permissions`). See [Permissions](/docs/user-guide/permissions) and the [Permission System](/docs/permission-system) for the full model.
 

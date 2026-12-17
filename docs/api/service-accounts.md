@@ -305,23 +305,12 @@ curl -X POST https://your-server/api/v1/installer-keys \
   -H "Content-Type: application/json" \
   -d '{
     "tenantId": "<tenant-guid>",
-    "keyType": "UsageBased",
     "friendlyName": "Field laptops",
     "allowedUses": 25
   }'
 ```
 
-`tenantId` and `keyType` are required. `friendlyName`, `allowedUses`, and `expiration` are optional. There is no `keyName` field. The response is `200 OK` and includes `keySecret`, which is only returned at creation. The same controller's `GET`, `PUT`, and `DELETE` routes take `tenantId` as a **query** parameter instead.
-
-`keyType` is sent as a **name**:
-
-| Name | Number | Meaning |
-|---|---|---|
-| `UsageBased` | `1` | Capped by `allowedUses`. The server overwrites any `expiration` you send with 24 hours from creation. |
-| `TimeBased` | `2` | Valid until `expiration`, so `expiration` is required in practice. |
-| `Persistent` | `3` | Never expires. |
-
-`Unknown` is not a usable key type. It is what an omitted `keyType` becomes, so send one of the names above. Name matching is case-insensitive, and the numeric form `1` to `3` is still accepted on read. `accessMode` on a service account behaves the same way.
+`tenantId` is required. `friendlyName`, `allowedUses`, `expiration`, and the three revocation policy flags `revokeBlocksAuth`, `revokeAutoUninstalls`, and `autoDelete` are optional. A key with neither `allowedUses` nor `expiration` is persistent and never stops installing on its own. `keyType` is accepted for compatibility with released callers and is otherwise ignored, so do not send it. There is no `keyName` field. The response is `200 OK` and includes `keySecret`, which is only returned at creation. The same controller's `GET`, `PUT`, `DELETE`, and the revoke and unrevoke routes take `tenantId` as a **query** parameter instead.
 
 ### Device listing is not tenant-filterable
 

@@ -9,7 +9,7 @@ This page is the complete reference for a slot's configuration form, its brandin
 
 ## The Configuration Form
 
-The form sits on the slot page under the **Slot configuration** heading. A chip in the corner reads **Unsaved changes** while your edits differ from what is saved, and **Saved** otherwise. The **Save configuration** button is disabled until there are unsaved changes and no field has a validation error. If you only have read access to the slot, the inputs render disabled and saving is unavailable.
+The form sits on the slot's **Configure** tab under the **Slot configuration** heading. A chip in the corner reads **Unsaved changes** while your edits differ from what is saved, and **Saved** otherwise. The **Save configuration** button is disabled until there are unsaved changes and no field has a validation error. If you only have read access to the slot, the inputs render disabled and saving is unavailable.
 
 The whole form is stored on the slot and reused by every build. A build reads the configuration that is saved at the moment you trigger it.
 
@@ -28,6 +28,8 @@ Optional. At most 120 characters, with the same character rule as the brand name
 Required. This picks the ControlR version the slot builds. The picker lists ControlR release tags that start with `v`, newest first, up to the 100 most recent. There is no "latest" option, you pick a specific version. The list refreshes in the portal about every 10 minutes. Very old releases are hidden when a minimum selectable version is configured.
 
 A brand-new slot has no source ref selected. Until you choose one and save, the form shows the error "Choose a build ref." and triggering a build fails with "A source ref must be selected." The portal verifies the tag against the ControlR repository when you save, so a tag you type by hand must actually exist.
+
+The builds panel offers a shortcut for staying current. When a newer release exists in the ref list, an **Update** button appears there and moves the slot's saved ref to the newest release, optionally building right away. See [Update The Build Ref](/docs/subscriber-portal/manage-a-build-slot#update-the-build-ref).
 
 ### Delivery Format
 
@@ -66,6 +68,22 @@ Fourteen color fields, seven under **Dark theme colors** and seven under **Light
 Optional. A free-text stylesheet stored on the slot. Two inputs feed the same saved value. **Edit CSS** opens an editor where you paste CSS or select **Load .css file**. The **Upload .css** button beside the section loads a `.css` file straight into the form. A chip shows whether CSS is saved and how large it is. The limit is 64 KB. An oversized value is rejected with "Custom CSS must be at most 64 KB." Control characters are rejected with "Custom CSS must not contain control characters."
 
 A build that receives a non-empty value replaces the built server's own stylesheet file with it, and the server's pages load that file. Leaving it empty keeps the stock stylesheet. The value also rides in configuration JSON export, so an export carries your CSS with it. The form's own on-screen text describes the CSS as applied to every page, and that is what a current build does. Rebuild after changing it, since a build keeps whatever CSS was saved when you triggered it.
+
+## Preview Your Customization
+
+The **Preview** button on the configuration form opens the customization previewer without spending a build. It mocks two surfaces of the built app from your unsaved draft: the web app's remote control screen, shown inside a browser frame, and the desktop client window with its Connections, Permissions, Settings, and About tabs.
+
+A **Dark** and **Light** toggle above the mocks switches the theme, starting on Dark. The preview reads the draft as you type, so you can change a brand name, colors, or CSS without saving and watch the result move. Your custom CSS is scoped to the preview, so it repaints the mocks and never the portal around them.
+
+The previewer reflects:
+
+- The brand name, on the window titles and panels that name the app. An empty brand name shows as "Unnamed brand".
+- Your fourteen theme colors, mapped onto the same surfaces ControlR's own web and desktop themes paint.
+- Your custom CSS, scoped to the preview.
+- The app icon you saved in the **Default** assets section. A saved **Dark** variant takes precedence in the dark mock, and a saved **Light** variant in the light mock.
+- The hide-sponsorship switch, on the desktop About panel. Off, the panel shows its License, Project, and Website links and the Sponsor block. On, those disappear and the third-party licenses list gains a ControlR entry with source and license links, the same change a built product makes.
+
+The company logo and shell icon are not shown, because the built UI never renders them. The preview is a mock of the branding surfaces, not a functional product.
 
 ## Save Behavior
 

@@ -57,7 +57,7 @@ Every operation needs the device to be online. A request that reaches an offline
 1. Select one or more rows. **Download** is disabled until something is selected.
 2. Click **Download**. There is no per-row download button.
 3. With one item selected, the browser saves it under its own name.
-4. With two or more items selected, the page requests a ZIP instead. The agent builds the archive in a temporary file on the device. Folders are included recursively, and an empty folder is kept as an empty entry.
+4. With two or more items selected, the page requests a ZIP instead. The agent builds the archive in a temporary file on the device. Folders are included recursively, and an empty folder is kept as an empty entry. Subdirectories that are symlinks are skipped rather than followed. A file or folder that fails to add is logged on the device and left out, and the archive still completes, so a download can ship without everything you selected.
 5. The archive is named `{folder-name}-download-{UTC timestamp}.zip` after the folder you have open. It is named `controlr-download-{UTC timestamp}.zip` when the open path has no folder name.
 
 The page reports the download as started the moment the browser issues the request. Downloads have no progress display and no completion message.

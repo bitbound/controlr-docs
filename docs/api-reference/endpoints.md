@@ -63,7 +63,7 @@ After that check, the server resolves the tenant against the caller:
 - A server-scoped principal may name any tenant. That means a server service account. A signed-in user is not one of these for this check, even a user holding server-scope permissions.
 - Any other principal must name the tenant in its own claim. A mismatch is answered `403`, not `404`.
 
-Some endpoints replace that comparison with a permission check of their own and follow their own rule instead. The tenant-addressed authorization change log list is one; its row below states it.
+Some endpoints replace that comparison with a permission check of their own and follow their own rule instead. The tenant-addressed audit log list is one; its row below states it.
 
 Deprecated Internal routes have no such filter. They derive the tenant from the caller's claim and answer `403` for an unusable one, which is one reason a migrated caller should send the parameter explicitly.
 
@@ -71,37 +71,45 @@ Deprecated Internal routes have no such filter. They derive the tenant from the 
 
 All V1 routes live under the literal `/api/v1/...` path. The controllers are declared as API version `1.0`, the server assumes that version when a request does not state one, and the path segment is what selects the group. There is no separate version header to send.
 
-31 route groups, 131 routes.
+34 route groups, 156 routes.
 
 | Group | Routes | Group | Routes |
 |---|---|---|---|
-| [Authorization change logs](#authorization-change-logs) | 2 | [Server alert](#server-alert) | 2 |
+| [Audit logs](#audit-logs) | 3 | [Server alert](#server-alert) | 2 |
 | [Customers](#customers) | 6 | [Server logs](#server-logs) | 1 |
 | [Deployment options](#deployment-options) | 2 | [Server service accounts](#server-service-accounts) | 8 |
 | [Desktop preview](#desktop-preview) | 1 | [Server stats](#server-stats) | 1 |
 | [Device file system](#device-file-system) | 12 | [Tags](#tags) | 5 |
 | [Device groups](#device-groups) | 7 | [Tenant service accounts](#tenant-service-accounts) | 8 |
 | [Device tags](#device-tags) | 2 | [Tenant settings](#tenant-settings) | 5 |
-| [Devices](#devices) | 8 | [Tenants](#tenants) | 5 |
+| [Devices](#devices) | 9 | [Tenants](#tenants) | 5 |
 | [Effective permissions](#effective-permissions) | 1 | [Test email](#test-email) | 1 |
 | [Effective user preferences](#effective-user-preferences) | 1 | [User groups](#user-groups) | 7 |
-| [Installer keys](#installer-keys) | 5 | [User preferences](#user-preferences) | 4 |
+| [Installer keys](#installer-keys) | 7 | [User preferences](#user-preferences) | 4 |
 | [Invites](#invites) | 3 | [User server settings](#user-server-settings) | 2 |
 | [Logon tokens](#logon-tokens) | 2 | [User storage](#user-storage) | 3 |
 | [Permission assignments](#permission-assignments) | 10 | [Users](#users) | 8 |
 | [Personal access tokens](#personal-access-tokens) | 5 | [Version](#version) | 3 |
 | [Public server settings](#public-server-settings) | 1 | | |
+| [Script folders](#script-folders) | 4 | | |
+| [Script schedules](#script-schedules) | 10 | | |
+| [Scripts](#scripts) | 7 | | |
 
-### Authorization change logs
+The three script groups belong to the experimental scripting feature. They are listed for completeness, but the feature is off by default and its permissions are hidden until the `ExperimentalFeatures:EnableScripting` flag is on.
 
-`/api/v1/authorization-change-logs`
+### Audit logs
+
+`/api/v1/audit-logs`
 
 | Method | Path | Required parameters | Permission |
 |---|---|---|---|
-| GET | `/api/v1/authorization-change-logs` | `tenantId` (query) | `server.authorization-logs.read` or `tenant.authorization-logs.read` |
-| GET | `/api/v1/authorization-change-logs/server` | none | `server.authorization-logs.read` |
+| GET | `/api/v1/audit-logs` | `tenantId` (query) | `server.audit-logs.read` or `tenant.audit-logs.read` |
+| GET | `/api/v1/audit-logs/{auditLogId}` | `auditLogId` (route) | `server.audit-logs.read` or `tenant.audit-logs.read` |
+| GET | `/api/v1/audit-logs/server` | none | `server.audit-logs.read` |
 
-The tenant-addressed list accepts either permission. A holder of `server.authorization-logs.read` may name any tenant through `tenantId`. A holder of only `tenant.authorization-logs.read` sees their own tenant. A search filter is available as query parameters on the `AuthorizationChangeLogSearchQueryDto` binding.
+The tenant-addressed list accepts either permission. A holder of `server.audit-logs.read` may name any tenant through `tenantId`. A holder of only `tenant.audit-logs.read` sees their own tenant. A search filter is available as query parameters on the `AuditLogSearchQueryDto` binding.
+
+The list routes leave out each entry's before and after snapshots. The `{auditLogId}` route returns one entry with them. An entry outside the caller's tenant reach reads as missing, so the route cannot be used to probe for ids in another tenant.
 
 The `/server` route lists the audit entries that belong to no tenant, such as server service-account edits. It takes no `tenantId` because those rows have none.
 
@@ -195,14 +203,17 @@ Unlike the deprecated Internal twin, V1 has no `/download-archive/{deviceId}/for
 | GET | `/api/v1/devices/{deviceId}` | `deviceId` (route) | `device.read` |
 | GET | `/api/v1/devices/{deviceId}/desktop-sessions` | `deviceId` (route) | `device.read`, plus per-session desktop access |
 | PATCH | `/api/v1/devices/{deviceId}/alias` | `deviceId` (route), body | `device.alias.write` |
+| POST | `/api/v1/devices/{deviceId}/pwsh` | `deviceId` (route), `tenantId` (query), body | `device.script.execute` on the device |
 | DELETE | `/api/v1/devices/{deviceId}` | `deviceId` (route) | `device.delete` |
 | POST | `/api/v1/devices/delete-many` | body, `DeviceIds` required | `device.delete` per device |
 
-No route in this group takes `tenantId`. These routes resolve the caller's device access scope, so a server-scoped principal sees across tenants and a tenant principal sees its own.
+All routes in this group except `POST .../pwsh` take no `tenantId`. Those resolve the caller's device access scope, so a server-scoped principal sees across tenants and a tenant principal sees its own.
 
 `GET /api/v1/devices` and `GET /api/v1/devices/summary` stream the result as a sequence rather than returning one envelope object.
 
 `POST /api/v1/devices/delete-many` answers with both the deleted ids and the ids it refused, so check the response body instead of the status code alone.
+
+`POST /api/v1/devices/{deviceId}/pwsh` runs one PowerShell command on a connected device and returns its exit code and captured output. The body takes `Command` and `TimeoutSeconds` (1 to 300). A command that runs but reports errors answers `200` with its text in `stderr` and a non-zero `exitCode`. A command that outlives its timeout answers `200` with `timedOut` set. Output fields carry a truncation flag each. The route checks `device.script.execute`, a permission of the experimental scripting feature that the assignable catalog hides while the feature flag is off, so the Permissions page cannot grant it.
 
 ### Effective permissions
 
@@ -235,8 +246,10 @@ Returns the effective value of each preference the calling user can hold, togeth
 | GET | `/api/v1/installer-keys/{keyId}/usages` | `keyId` (route), `tenantId` (query) | `installer-key.self.read` or `installer-key.others.read` |
 | PUT | `/api/v1/installer-keys/{keyId}` | `keyId` (route), `tenantId` (query), body | `installer-key.self.write` or `installer-key.others.write` |
 | DELETE | `/api/v1/installer-keys/{keyId}` | `keyId` (route), `tenantId` (query) | `installer-key.self.write` or `installer-key.others.write` |
+| POST | `/api/v1/installer-keys/{keyId}/revoke` | `keyId` (route), `tenantId` (query), body | `installer-key.self.write` or `installer-key.others.write` |
+| POST | `/api/v1/installer-keys/{keyId}/unrevoke` | `keyId` (route), `tenantId` (query) | `installer-key.self.write` or `installer-key.others.write` |
 
-`POST` is the only route that returns the key secret, and it returns it once. `PUT` renames a key and answers `204`. Usage rows are recorded by the server when an agent installs with a key, and there is no endpoint that increments them.
+`POST` is the only route that returns the key secret, and it returns it once. Its body takes `AllowedUses` and `Expiration` to bound the key, and `RevokeBlocksAuth`, `RevokeAutoUninstalls`, and `AutoDelete` to set its revocation policies. The `KeyType` member is accepted for compatibility with released callers and is otherwise ignored. `PUT` renames a key and answers `204`. `DELETE` answers `409` while devices are still linked to the key. `POST .../revoke` takes a reason of `Retired`, `Compromised`, or `Other`, an omitted reason recorded as `Retired`, and answers `204`. `POST .../unrevoke` answers `409` when the revocation commanded an uninstall or the key has expired or run out of uses. Usage rows are recorded by the server when an agent installs with a key, and there is no endpoint that increments them. The usages route takes optional `page`, `pageSize` (1 to 200), and `search` query parameters, and reports the retention window in its `HistoryDays` field.
 
 ### Invites
 
@@ -301,6 +314,54 @@ These are self-service routes for the calling user's own tokens. Managing anothe
 | GET | `/api/v1/public-server-settings` | none | Anonymous |
 
 Returns `IsPublicRegistrationEnabled`, `DisableDesktopPreview`, and `PublicBaseUrl`. The last one is what the server has for `AppOptions:PublicBaseUrl`, and it is `null` when that setting is unset. `IsPublicRegistrationEnabled` is computed, so it is `true` when public registration is on or when no user exists yet and first-user self-registration has not been disabled. The response is cached for 60 seconds.
+
+### Script folders
+
+`/api/v1/script-folders`
+
+Experimental scripting feature. The routes exist regardless of the feature flag, but their permissions are hidden from the assignable catalog until `ExperimentalFeatures:EnableScripting` is on.
+
+| Method | Path | Required parameters | Permission |
+|---|---|---|---|
+| POST | `/api/v1/script-folders` | `tenantId` (query), body | `tenant.scripts.write` or `tenant.scripts.self.write` |
+| GET | `/api/v1/script-folders` | `tenantId` (query) | `tenant.scripts.read`, `tenant.scripts.self.write`, or `tenant.scripts.others.read` |
+| PUT | `/api/v1/script-folders/{folderId}` | `folderId` (route), `tenantId` (query), body | `tenant.scripts.write` or `tenant.scripts.self.write` |
+| DELETE | `/api/v1/script-folders/{folderId}` | `folderId` (route), `tenantId` (query) | `tenant.scripts.delete` or `tenant.scripts.self.write` |
+
+### Script schedules
+
+`/api/v1/script-schedules`
+
+Experimental scripting feature, same gating as [Script folders](#script-folders).
+
+| Method | Path | Required parameters | Permission |
+|---|---|---|---|
+| POST | `/api/v1/script-schedules` | `tenantId` (query), body | `tenant.script-schedules.write` |
+| GET | `/api/v1/script-schedules` | `tenantId` (query) | `tenant.script-schedules.read` |
+| GET | `/api/v1/script-schedules/{scheduleId}` | `scheduleId` (route), `tenantId` (query) | `tenant.script-schedules.read` |
+| PUT | `/api/v1/script-schedules/{scheduleId}` | `scheduleId` (route), `tenantId` (query), body | `tenant.script-schedules.write` |
+| DELETE | `/api/v1/script-schedules/{scheduleId}` | `scheduleId` (route), `tenantId` (query) | `tenant.script-schedules.delete` |
+| POST | `/api/v1/script-schedules/target-preview` | `tenantId` (query), body | `tenant.script-schedules.read` |
+| POST | `/api/v1/script-schedules/{scheduleId}/run` | `scheduleId` (route), `tenantId` (query) | `tenant.script-schedules.write` |
+| POST | `/api/v1/script-schedules/{scheduleId}/runs/search` | `scheduleId` (route), `tenantId` (query), body | `tenant.script-schedules.read` |
+| POST | `/api/v1/script-schedules/{scheduleId}/runs/{runId}/results/search` | route ids, `tenantId` (query), body | `tenant.script-schedules.read` |
+| GET | `/api/v1/script-schedules/{scheduleId}/runs/{runId}/results/{resultId}/output` | route ids, `tenantId` (query) | `tenant.script-schedules.read` |
+
+### Scripts
+
+`/api/v1/scripts`
+
+Experimental scripting feature, same gating as [Script folders](#script-folders).
+
+| Method | Path | Required parameters | Permission |
+|---|---|---|---|
+| POST | `/api/v1/scripts` | `tenantId` (query), body | `tenant.scripts.write` or `tenant.scripts.self.write` |
+| GET | `/api/v1/scripts` | `tenantId` (query) | `tenant.scripts.read`, `tenant.scripts.self.write`, or `tenant.scripts.others.read` |
+| GET | `/api/v1/scripts/{scriptId}` | `scriptId` (route), `tenantId` (query) | `tenant.scripts.read`, `tenant.scripts.self.write`, or `tenant.scripts.others.read` |
+| PUT | `/api/v1/scripts/{scriptId}` | `scriptId` (route), `tenantId` (query), body | `tenant.scripts.write` or `tenant.scripts.self.write` |
+| PUT | `/api/v1/scripts/{scriptId}/folder` | `scriptId` (route), `tenantId` (query), body | `tenant.scripts.write` or `tenant.scripts.self.write` |
+| DELETE | `/api/v1/scripts/{scriptId}` | `scriptId` (route), `tenantId` (query) | `tenant.scripts.delete` or `tenant.scripts.self.write` |
+| GET | `/api/v1/scripts/{scriptId}/schedules` | `scriptId` (route), `tenantId` (query) | `tenant.scripts.read`, `tenant.scripts.self.write`, or `tenant.scripts.others.read` |
 
 ### Server alert
 

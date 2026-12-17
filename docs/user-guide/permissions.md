@@ -54,15 +54,16 @@ The current presets are:
 
 | Preset | Purpose |
 |--------|---------|
-| **Server Administrator** | Full server management: tenants, server telemetry, authorization logs, server service accounts, server settings (including the server-wide alert), and permission-assignment management |
-| **Tenant Administrator** | Full tenant admin: users, groups, device groups, customers, tags, permissions, installers, service accounts |
-| **Device Superuser** | Full device operations: remote control, file system, terminal, power, agent updates |
+| **Server Administrator** | Full server management: tenants, server telemetry, audit logs, server service accounts, server settings (including the server-wide alert), and permission-assignment management |
+| **Tenant Administrator** | Full tenant admin: users, groups, device groups, customers, tags, scripts, permissions, installers, service accounts |
+| **Device Superuser** | Full device operations: remote control, file system, terminal, script execution, power, agent updates |
 | **Agent Installer** | Agent install + installer key read/write |
 | **Installer Key Manager** | Installer key read/write + agent install |
+| **Scripts Manager** | Author scripts and script schedules, without the permission to run them on devices |
 | **Service Account Manager** | Service account read/write/rotate |
-| **Self Service** | Read and manage your own personal access tokens (`personal-access-token.self.read`, `personal-access-token.self.write`) |
+| **Self Service** | Read and manage your own personal access tokens (`personal-access-token.self.read`, `personal-access-token.self.write`) and your own personal script library (`tenant.scripts.self.write`) |
 
-The picker lists all seven presets to anyone who can read assignments. Presets only ever write `Allow` rows, one row per permission, at that permission's broadest tenant-legal scope. Device permissions therefore land at `Tenant` scope rather than one row per device, and permissions that exist only at `Server` scope land at `Server` scope.
+The picker lists all eight presets to anyone who can read assignments. Presets only ever write `Allow` rows, one row per permission, at that permission's broadest tenant-legal scope. Device permissions therefore land at `Tenant` scope rather than one row per device, and permissions that exist only at `Server` scope land at `Server` scope. The scripting permissions and `assist-sessions.connect` belong to experimental features whose flags are off by default. While a flag is off, those permissions are hidden from the assignable catalog, so the page cannot grant them individually, but a preset that includes them still writes the rows and the API evaluates them. Enabling the flag is what reveals the feature's screens.
 
 New interactive users get **Self Service** automatically as a baseline. An administrator applies the other presets.
 
