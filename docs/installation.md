@@ -265,6 +265,9 @@ The option names are the same on every platform, and they are lowercase kebab-ca
 | `--device-id` (`-d`) | No | GUID of an existing device to reuse. Otherwise the installer reuses the saved ID or generates one |
 | `--device-tags` (`-g`) | No | Comma-separated tag GUIDs |
 | `--customer` (`-c`) | No | GUID of the customer to assign the device to |
+| `--previous-brand-name` | No | Brand name of an agent install this one replaces. Set only during a cross-brand migration. The old install is removed once this brand is installed and running, and the server authorizes the migration |
+| `--previous-instance-id` | No | Instance ID of the agent install being replaced, set only during a migration. Omit when that install used the default instance ID |
+| `--previous-publisher` | No | Publisher of the agent install being replaced, the vendor directory its paths sit under. Omit when that install predates the vendor directory. Set only during a migration |
 
 `uninstall` and `repair-desktop` accept only `--instance-id`.
 

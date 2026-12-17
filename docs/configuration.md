@@ -54,7 +54,7 @@ The shipped `appsettings.json` supplies the defaults below. Startup throws when 
 
 The main application settings section. It is bound from the `AppOptions` section, so the environment variable form is always `ControlR_AppOptions__<Key>`.
 
-The Default column shows what an operator actually gets. Most keys are set explicitly in the shipped `appsettings.json`. Five keys are absent from that file and fall back to the C# initializer: `AuditLogRetentionDays` (365), `ExternalUserCleanupAfterDays` (30), `LogonTokenGrantCleanupAfterDays` (21), `ServiceAccountAuthFailureLimit` (5), and `ServiceAccountAuthFailureWindowMinutes` (5). String options ship as empty strings, which read the same as unset.
+The Default column shows what an operator actually gets. Most keys are set explicitly in the shipped `appsettings.json`. Six keys are absent from that file and fall back to the C# initializer: `AuditLogRetentionDays` (365), `ExternalUserCleanupAfterDays` (30), `LogonTokenGrantCleanupAfterDays` (21), `ScriptRunRetentionDays` (365), `ServiceAccountAuthFailureLimit` (5), and `ServiceAccountAuthFailureWindowMinutes` (5). String options ship as empty strings, which read the same as unset.
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
@@ -96,6 +96,7 @@ The Default column shows what an operator actually gets. Most keys are set expli
 | `ControlR_AppOptions__PublicBaseUrl` | string? | None | The absolute URL this server is reachable at by its users, e.g. `https://controlr.example.com`. Every link the server hands to someone else to open is built from it. See Outbound links and the public origin below |
 | `ControlR_AppOptions__RequireUserEmailConfirmation` | bool | `false` | Users must confirm email before logging in. Requires SMTP |
 | `ControlR_AppOptions__RequireUserUniqueEmail` | bool | `true` | Whether each user must have a unique email address across all tenants |
+| `ControlR_AppOptions__ScriptRunRetentionDays` | int | `365` | Days to retain script runs and their result rows. A background service deletes runs that started before the cutoff, in bounded batches of 200 rows, on startup and every 24 hours. Result rows go with their run. `<= 0` retains indefinitely. Only relevant with the experimental scripting feature on |
 | `ControlR_AppOptions__SignInSessionExpirationHours` | int | `12` | How long a browser sign-in stays valid, counted from the moment the user signed in. The session is not extended by activity, so a signed-in browser passes the sign-in checks again once this many hours have passed. Values below one hour use the `12`-hour default. "Remember me" and `PersistPasskeyLogin` decide whether a session survives closing the browser, not how long it lives |
 | `ControlR_AppOptions__ServiceAccountAuthFailureLimit` | int | `5` | Maximum failed `x-api-key` authentication attempts allowed per rate-limit window. Tracked separately per source IP and per credential. `0` or less does not turn the limiter off. It lets one failure through, then rejects that IP or credential for the rest of the window |
 | `ControlR_AppOptions__ServiceAccountAuthFailureWindowMinutes` | int | `5` | Fixed window size (minutes) for the service-account authentication rate limiter. Failed attempts stay counted for this long |
@@ -110,6 +111,8 @@ The Default column shows what an operator actually gets. Most keys are set expli
 | `ControlR_AppOptions__SmtpUserName` | string? | None | SMTP authentication username |
 | `ControlR_AppOptions__UseHttpLogging` | bool | `false` | Enables HTTP request/response logging |
 | `ControlR_AppOptions__UseInMemoryDatabase` | bool | `false` | Uses EF Core in-memory DB instead of PostgreSQL (dev/test only) |
+
+To verify an SMTP configuration, a server administrator can use the **Test Email** section on the **Server Settings** page (`/server-settings`). It sends a test message to the administrator's own account. The underlying endpoint requires `server.settings.write`.
 
 ### Outbound links and the public origin
 
