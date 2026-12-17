@@ -36,17 +36,6 @@ Every agent compares its installed bundle against the bundle the server publishe
 
 v0.31.54.0 moved agent, desktop client, and Assist files under a publisher directory, for example `C:\Program Files\Bitbound\ControlR` on Windows and `/usr/local/bin/Bitbound/ControlR` on Linux. An existing install moves itself during its next automatic update, and its settings file is staged into the new location. Log files written before the move stay where they were.
 
-#### macOS Agents on 0.30.10.0 or Earlier
-
-macOS agents on version 0.30.10.0 or earlier cannot finish the automatic update to v0.31.54.0 or later, and they cannot sign in to the upgraded server afterward. If any Mac in your fleet runs one of those versions, handle it before you upgrade the server:
-
-1. Edit the agent's settings file on each Mac. It is `/etc/controlr/default/appsettings.json`, or `/etc/controlr/your-instance-id/appsettings.json` if you set an instance id. Set `Developer:DisableAutoUpdate` to `true` and restart the Mac.
-2. Upgrade the server as usual.
-3. On each Mac, download the newest agent installer from the Deploy page and run it. The reinstall moves the install into the publisher directory and carries the settings file over.
-4. After the reinstall, remove the `DisableAutoUpdate` setting from `/etc/bitbound/controlr/<instance-id>/appsettings.json` so the device updates on its own again.
-
-Windows and Linux devices are unaffected and will update automatically.
-
 Each server start also marks every device and every user offline in the database. Devices reappear as agents reconnect. Expect remote control and terminal sessions to drop, both at the server restart and at each agent's own reinstall.
 
 ## Pre-Upgrade Checklist
