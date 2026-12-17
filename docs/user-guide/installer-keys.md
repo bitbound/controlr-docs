@@ -96,7 +96,7 @@ Delete keys from the row's Actions menu (**Delete**, with a **Confirm Delete** p
 
 A key that has devices linked to it cannot be deleted. The menu item explains the block, for example "Key is in use by 3 devices. Revoke it instead." Revoke the key to stop it installing anything new, then delete devices if you need the row gone. Deleting a device removes its link and can free the key for deletion.
 
-Deleting a key removes it and its usage history. It does **not** affect already-installed agents. It only prevents new registrations with that key.
+Deleting a key removes the key. Its usage history becomes unreachable, and the retention job purges the orphaned records on the usual schedule. Deleting a key does **not** affect already-installed agents. It only prevents new registrations with that key.
 
 ## Using Installer Keys
 
@@ -122,7 +122,7 @@ The option affects only the agent connection path. When enabled, an agent the se
 
 ## Key History Retention
 
-Installer key usage history is kept for 90 days by default. An operator can change the period, or keep history indefinitely, in the server's configuration. A background job prunes older usage records every 8 hours. The install count on the key itself is kept for the life of the key, so Times Used stays correct even after old usage rows are pruned. Deleting a key removes its usage records regardless of the retention period.
+Installer key usage history is kept for 90 days by default. An operator can change the period, or keep history indefinitely, in the server's configuration. A background job prunes older usage records every 8 hours. The install count on the key itself is kept for the life of the key, so Times Used stays correct even after old usage rows are pruned. Deleting a key does not purge its usage records immediately; the retention period governs them the same as any other record.
 
 ## Next
 

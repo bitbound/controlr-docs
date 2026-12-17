@@ -9,7 +9,7 @@ You invite new users into your tenant from the Users page (`/users`), which need
 
 ControlR does not send invitation emails. Creating an invite immediately creates the user account and generates an invite link. You copy the link from the page and deliver it yourself, by email or any other channel. The account is created with a random password the invitee never sees, so they cannot sign in until they accept the invite and set their own password.
 
-Invitations are a local-account feature. While single sign-on is enabled, the server refuses to create invitations, because accounts are created by the identity provider. The Users page hides its invitations section under single sign-on, and its **Create** button pre-provisions a passwordless account that the provider claims on first sign-in, so you can set permissions before then.
+Invitations are a local-account feature. While single sign-on is enabled, the server refuses to create invitations and refuses to accept pending ones, because accounts are created by the identity provider. The Users page hides its invitations section under single sign-on, and its **Create** button pre-provisions a passwordless account that the provider claims on first sign-in, so you can set permissions before then.
 
 ## Inviting Users
 
