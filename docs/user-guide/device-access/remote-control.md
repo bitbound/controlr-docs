@@ -67,7 +67,7 @@ The **Extras** popover holds a **Metrics** switch, plus a per-session **DirectX*
 | Tap and hold, then drag | Left click-and-drag |
 | One-finger drag (Scale mode) | Pan |
 
-Touch mode also adds two toolbar toggles: **Scroll Mode**, which turns one-finger drags into scroll-wheel events, and **Virtual Keyboard**.
+Touch mode also adds two toolbar toggles: **Scroll Mode**, which turns one-finger drags into scroll-wheel events, and **Virtual Keyboard**. The **Input** menu also gains a strip of system keys on phones. See [Capture System Shortcuts in Fullscreen](#capture-system-shortcuts-in-fullscreen).
 
 ## Settings
 
@@ -122,6 +122,16 @@ Keyboard input can be configured as a default in Settings under **Default Keyboa
 | **Auto** | Types the logical character for text input while keeping physical-style handling for commands, navigation keys, and modifiers |
 | **Physical** | Simulates the same physical key position on the remote machine, regardless of keyboard layout |
 | **Virtual** | Prefers the logical key or character value, so pressing a key types that same character regardless of the remote layout |
+
+## Capture System Shortcuts in Fullscreen
+
+Keys with system meaning, such as Win and Alt+Tab, act on your own computer by default even while a session is fullscreen. The **Fullscreen System Shortcuts** setting on the Settings page turns this around. It is off by default. While a session is fullscreen with the setting on, those keys go to the remote device instead. Hold Esc to leave fullscreen. The capture needs a Chromium-based browser such as Chrome or Edge. Each session can turn the capture off from the **Input** menu, and that choice does not change the saved setting.
+
+On phones, the **Input** menu also has a system keys strip. Toggle buttons hold modifiers such as Win, Ctrl, Alt, and AltGr without sending anything. Quick buttons send Del, Esc, and Tab. Pressing another key sends the whole combination and releases every held modifier. Tapping a toggle and then releasing it sends that key on its own. The available modifiers depend on the remote device's operating system.
+
+### Microsoft Edge may block the page
+
+Locking the keyboard while fullscreen is also something scam sites do, so the Microsoft Edge scareware blocker can flag a ControlR server, block the page, or show a scam warning. An admin can exempt the server by adding its address to the `ScarewareBlockerAllowListDomains` enterprise policy. The related policies are `ScarewareBlockerProtectionEnabled`, which turns the blocker on or off, `ScarewareBlockerBlocksDetectedSitesEnabled`, which blocks sites the blocker flags, and `ScarewareBlockerSendDetectedSitesToSmartScreenEnabled`, which reports flagged sites to SmartScreen and is off by default. The policies need Edge 142 or newer on Windows or macOS.
 
 ## Server Notifications
 
