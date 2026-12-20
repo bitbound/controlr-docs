@@ -54,7 +54,7 @@ The shipped `appsettings.json` supplies the defaults below. Startup throws when 
 
 The main application settings section. It is bound from the `AppOptions` section, so the environment variable form is always `ControlR_AppOptions__<Key>`.
 
-The Default column shows what an operator actually gets. Most keys are set explicitly in the shipped `appsettings.json`. Six keys are absent from that file and fall back to the C# initializer: `AuditLogRetentionDays` (365), `ExternalUserCleanupAfterDays` (30), `LogonTokenGrantCleanupAfterDays` (21), `ScriptRunRetentionDays` (365), `ServiceAccountAuthFailureLimit` (5), and `ServiceAccountAuthFailureWindowMinutes` (5). String options ship as empty strings, which read the same as unset.
+The Default column shows what an operator actually gets. Most keys are set explicitly in the shipped `appsettings.json`. Five keys are absent from that file and fall back to the C# initializer: `AuditLogRetentionDays` (365), `LogonTokenGrantCleanupAfterDays` (21), `ScriptRunRetentionDays` (365), `ServiceAccountAuthFailureLimit` (5), and `ServiceAccountAuthFailureWindowMinutes` (5). String options ship as empty strings, which read the same as unset.
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
@@ -79,7 +79,6 @@ The Default column shows what an operator actually gets. Most keys are set expli
 | `ControlR_AppOptions__EnablePublicRegistration` | bool | `false` | Allows public self-registration without an invitation. Independent of `DisableFirstUserSelfRegistration` |
 | `ControlR_AppOptions__EnableScalarUi` | bool | `false` | Serves the Scalar API reference UI and OpenAPI document |
 | `ControlR_AppOptions__EnableSignalrDetailedErrors` | bool | `false` | Sends detailed SignalR error messages to clients |
-| `ControlR_AppOptions__ExternalUserCleanupAfterDays` | int | `30` | Days after which external user accounts with no recent login activity are purged by a background service. `<= 0` disables cleanup. Accounts that never logged in are not removed |
 | `ControlR_AppOptions__GitHubClientId` | string? | None | GitHub OAuth client ID |
 | `ControlR_AppOptions__GitHubClientSecret` | string? | None | GitHub OAuth client secret |
 | `ControlR_AppOptions__InMemoryDatabaseName` | string? | None | Name for the in-memory database when `UseInMemoryDatabase` is `true`. When blank, each run gets a random name, so data does not survive a restart |

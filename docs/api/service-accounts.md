@@ -279,7 +279,7 @@ That link is a viewing link unless the request also names permissions. Without a
 
 A call for a `userCorrelationId` that collides with a non-external account in that tenant is rejected with `400`.
 
-Transient users are cleaned up by the external user cleanup background service after `ControlR_AppOptions__ExternalUserCleanupAfterDays` of inactivity (default 30). Setting that option below 1 disables cleanup.
+Transient user accounts are not removed automatically. An hourly cleanup deletes logon tokens that have expired or been used, and removes a token's permission grants after `ControlR_AppOptions__LogonTokenGrantCleanupAfterDays` days (default 21). Setting that option below 1 disables the grant cleanup.
 
 ## Error Responses
 

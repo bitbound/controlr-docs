@@ -114,7 +114,7 @@ The agent uses the same keys without the prefix: `OTEL_EXPORTER_OTLP_ENDPOINT`, 
 
 ## In-App View
 
-The **Server Stats** page (`/server-stats`) shows counts on the server itself: total and online tenants, total and online agents, and total and online users. A refresh button reloads them. The page is gated on `server.telemetry.read` and reads `GET /api/v1/server-stats`. It reports what the server knows, so it works whether or not an exporter is configured.
+The **Server Stats** page (`/server-stats`) shows counts on the server itself: total tenants, total and online agents, and total and online users. A refresh button reloads them. The page is gated on `server.telemetry.read` and reads `GET /api/v1/server-stats`. It reports what the server knows, so it works whether or not an exporter is configured.
 
 ## Data Privacy
 

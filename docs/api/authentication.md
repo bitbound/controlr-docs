@@ -155,7 +155,7 @@ Every entry has to be a real permission name, and each one applies to the token'
 
 The `deviceId` and `tenantId` pair must describe a device that really belongs to that tenant. A mismatch is answered with `400`. A caller that is not a server principal is additionally checked against its own tenant claim.
 
-The external route's call creates or finds a transient user in the target tenant (`ext-{userCorrelationId}`, email `ext-{userCorrelationId}@controlr.local`) with no password and no permission assignments of its own. What the opened page can do comes from the token's own grants, described above. Cleanup is automatic after `ControlR_AppOptions__ExternalUserCleanupAfterDays` days of inactivity (default 30). Setting that option below 1 disables cleanup.
+The external route's call creates or finds a transient user in the target tenant (`ext-{userCorrelationId}`, email `ext-{userCorrelationId}@controlr.local`) with no password and no permission assignments of its own. What the opened page can do comes from the token's own grants, described above. The transient user account is not removed automatically. The token is deleted once it expires or is used, and its grants are removed after `ControlR_AppOptions__LogonTokenGrantCleanupAfterDays` days (default 21). Setting that option below 1 disables the grant cleanup.
 
 The unversioned `POST /api/logon-tokens` route still exists but is deprecated in favor of `/api/v1/logon-tokens/user`. It takes only `deviceId` and derives tenant and user from the caller's claims, which means it needs a session carrying a tenant claim. A bearer token works only when `EnableInteractiveBearerLogin` is on.
 
