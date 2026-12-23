@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
         'user-guide/headless-remote-control',
         'user-guide/deploy',
         'user-guide/installer-keys',
+        'user-guide/installer-exit-codes',
         'user-guide/personal-access-tokens',
         'user-guide/settings',
         'user-guide/permissions',

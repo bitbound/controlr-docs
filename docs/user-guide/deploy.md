@@ -126,6 +126,8 @@ The `install` command accepts these options. Both aliases for a row are equivale
 
 The installer also provides `uninstall` and `repair-desktop`. Both accept only `-i` / `--instance-id`.
 
+Every `install` run returns an exit code that names its result, so a deployment script can branch on the cause instead of scraping the log. See [Installer Exit Codes](/docs/user-guide/installer-exit-codes).
+
 ## Self-registration
 
 An agent that was never registered cannot install without a key. The page never shows scripts without a key secret, and an install run without `-ks` and `-ki` cannot register a new device, because the device-creation endpoint validates the key ID and secret before it creates anything.
@@ -136,3 +138,4 @@ A development-only server option changes the agent connection path rather than t
 
 - **[Installation](/docs/installation)**: Complete installation guide
 - **[Installer Keys](/docs/user-guide/installer-keys)**: Manage installer access keys
+- **[Installer Exit Codes](/docs/user-guide/installer-exit-codes)**: Read the result of an install

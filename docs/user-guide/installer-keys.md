@@ -114,6 +114,8 @@ Both flags are optional to the installer itself, but passing `--installer-key-se
 
 A device that already holds a seat on a key skips the key's limits when the installer runs again on that machine, so re-running the installer on an installed device is not refused by a spent or expired key.
 
+A refused install exits with a code that names which limit closed, rather than a single generic failure. Revoked, expired, and exhausted keys each have their own code. See [Installer Exit Codes](/docs/user-guide/installer-exit-codes#installer-key-refused).
+
 ## Self-Registration Without a Key
 
 A development-only server option does not make keys optional at install time. The device registration endpoint the installer calls always requires a valid key, whatever that option is set to.
@@ -127,4 +129,5 @@ Installer key usage history is kept for 90 days by default. An operator can chan
 ## Next
 
 - **[Deploy](/docs/user-guide/deploy)**: Generate install scripts
+- **[Installer Exit Codes](/docs/user-guide/installer-exit-codes)**: Read the result of an install
 - **[Installation](/docs/installation)**: Complete installation guide
