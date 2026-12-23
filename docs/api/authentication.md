@@ -105,14 +105,16 @@ There is no `controlr:tenant:id` claim, because server-scoped service accounts a
 
 ## 3. Logon Tokens
 
-Logon tokens grant browser access to a single device, scoped to either an existing user or a transient external user created on the fly. They are single-use, since validation consumes the token, and they expire. Both V1 routes default to 15 minutes and accept `expirationMinutes` from 1 to 1440. A separate request field, `sessionExpirationMinutes` (5 to 1440, default 480), sets how long the browser session minted at redemption stays valid. That session is an absolute deadline counted from redemption, not refreshed by activity, so a long-lived technician session comes from raising `sessionExpirationMinutes`, not `expirationMinutes`.
+Logon tokens grant browser access to a single device. The user route binds the token to an existing internal account. The external route creates a transient guest account for a user in an external system. They are single-use, since validation consumes the token, and they expire. Both V1 routes default to 15 minutes and accept `expirationMinutes` from 1 to 1440. A separate request field, `sessionExpirationMinutes` (5 to 1440, default 480), sets how long the browser session minted at redemption stays valid. That session is an absolute deadline counted from redemption, not refreshed by activity, so a long-lived technician session comes from raising `sessionExpirationMinutes`, not `expirationMinutes`.
 
 | Kind | Route | Creator | Use case |
 |---|---|---|---|
-| User | `POST /api/v1/logon-tokens/user` | Any principal holding the device logon-token permission | Grant someone a browser session pinned to one device |
-| External | `POST /api/v1/logon-tokens/external` | Service account, or a user in the same tenant | Open a browser session on behalf of a user in an external system |
+| User | `POST /api/v1/logon-tokens/user` | Any principal holding the device logon-token permission | Open a browser session for an existing internal account that holds no permissions |
+| External | `POST /api/v1/logon-tokens/external` | Service account, or a user in the same tenant | Open a browser session for a user in an external system |
 
-**Create a user logon token:**
+The user route is for an internal account that holds no permissions. The account is only a sign-in identity, and the token's grants are the session's only authority. Do not use it to hand another person the permissions of an account that already has them.
+
+**Create a logon token for an internal account:**
 
 ```bash
 curl -X POST https://your-server/api/v1/logon-tokens/user \
@@ -155,7 +157,7 @@ Every entry has to be a real permission name, and each one applies to the token'
 
 The `deviceId` and `tenantId` pair must describe a device that really belongs to that tenant. A mismatch is answered with `400`. A caller that is not a server principal is additionally checked against its own tenant claim.
 
-The external route's call creates or finds a transient user in the target tenant (`ext-{userCorrelationId}`, email `ext-{userCorrelationId}@controlr.local`) with no password and no permission assignments of its own. What the opened page can do comes from the token's own grants, described above. The transient user account is not removed automatically. The token is deleted once it expires or is used, and its grants are removed after `ControlR_AppOptions__LogonTokenGrantCleanupAfterDays` days (default 21). Setting that option below 1 disables the grant cleanup.
+The external route's call creates or finds a transient user in the target tenant. The username is `ext-{tenantId:N}-{sha256 digest of the correlation id}`, and the email is that username plus `@controlr.local`. The account has no password and no permission assignments of its own. What the opened page can do comes from the token's own grants, described above. The transient user account is not removed automatically. The token is deleted once it expires or is used, and its grants are removed after `ControlR_AppOptions__LogonTokenGrantCleanupAfterDays` days (default 21). Setting that option below 1 disables the grant cleanup.
 
 The unversioned `POST /api/logon-tokens` route still exists but is deprecated in favor of `/api/v1/logon-tokens/user`. It takes only `deviceId` and derives tenant and user from the caller's claims, which means it needs a session carrying a tenant claim. A bearer token works only when `EnableInteractiveBearerLogin` is on.
 

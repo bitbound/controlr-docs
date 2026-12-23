@@ -265,11 +265,13 @@ curl -X POST https://your-server/api/v1/logon-tokens/external \
 
 The endpoint finds or creates a **transient user** in the target tenant:
 
-- Username: `ext-{userCorrelationId}`
-- Email: `ext-{userCorrelationId}@controlr.local`
+- Username: `ext-{tenantId:N}-{sha256 digest of the correlation id}`
+- Email: that username plus `@controlr.local`
 - No password set (cannot be logged into directly)
 - No permission assignments of its own
-- Scoped to the requested device
+- The token is scoped to the requested device
+
+Use `/api/v1/logon-tokens/user` for an existing internal account that holds no permissions. The account is only a sign-in identity, and the token's grants are the session's only authority. Do not use it to hand another person the permissions of an account that already has them. Use `/api/v1/logon-tokens/external` for a user in an external system.
 
 ControlR issues a single-use logon token that, when opened in a browser, signs the transient user in and lands directly on the device's access page. The response is `200 OK` with `deviceAccessUrl`, `expiresAt`, and `token`. The `deviceAccessUrl` is `/device-access?deviceId={deviceId}&logonToken={token}`.
 

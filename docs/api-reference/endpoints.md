@@ -274,6 +274,8 @@ Accepting an invite is not part of V1. The anonymous accept route is on the depr
 
 Both routes carry the tenant in the request body rather than the query string. The `external` route creates a transient user identity from a correlation id you supply, which suits an integration that has its own account system. Both accept optional `Permissions`, `AllowedDesktopSessionIds`, `SessionCorrelationId`, and `ExpirationMinutes`.
 
+The `user` route is for an existing internal account that holds no permissions. The account is only a sign-in identity, and the token's grants are the session's only authority. Do not use it to hand another person the permissions of an account that already has them.
+
 ### Permission assignments
 
 `/api/v1/permission-assignments`
