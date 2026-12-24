@@ -265,11 +265,13 @@ curl -X POST https://your-server/api/v1/logon-tokens/external \
 
 The endpoint finds or creates a **transient user** in the target tenant:
 
-- Username: `ext-{userCorrelationId}`
-- Email: `ext-{userCorrelationId}@controlr.local`
+- Username: `ext-{tenantId:N}-{sha256 digest of the correlation id}`
+- Email: that username plus `@controlr.local`
 - No password set (cannot be logged into directly)
 - No permission assignments of its own
-- Scoped to the requested device
+- The token is scoped to the requested device
+
+Use `/api/v1/logon-tokens/user` for an existing internal account. A caller may name their own account, or any account in the tenant when they hold `tenant.permissions.write`. Either case also requires `device.logon-token.create` on the device. The account is only a sign-in identity, and the token's grants are the session's only authority. Use `/api/v1/logon-tokens/external` for a user in an external system.
 
 ControlR issues a single-use logon token that, when opened in a browser, signs the transient user in and lands directly on the device's access page. The response is `200 OK` with `deviceAccessUrl`, `expiresAt`, and `token`. The `deviceAccessUrl` is `/device-access?deviceId={deviceId}&logonToken={token}`.
 
@@ -279,14 +281,14 @@ That link is a viewing link unless the request also names permissions. Without a
 
 A call for a `userCorrelationId` that collides with a non-external account in that tenant is rejected with `400`.
 
-Transient users are cleaned up by the external user cleanup background service after `ControlR_AppOptions__ExternalUserCleanupAfterDays` of inactivity (default 30). Setting that option below 1 disables cleanup.
+Transient user accounts are not removed automatically. An hourly cleanup deletes logon tokens that have expired or been used, and removes a token's permission grants after `ControlR_AppOptions__LogonTokenGrantCleanupAfterDays` days (default 21). Setting that option below 1 disables the grant cleanup.
 
 ## Error Responses
 
 | Status | Meaning |
 |--------|---------|
-| `400` | Invalid request. Missing credential name, `expiresAt` in the past, malformed `x-api-key` format, purging an active credential. |
-| `401` | Invalid, missing, or throttled `x-api-key` |
+| `400` | Invalid request. Missing credential name, `expiresAt` in the past, purging an active credential. |
+| `401` | Invalid, missing, malformed, or throttled `x-api-key` |
 | `403` | Authenticated but not authorized. The caller lacks the required permission, or the target account is disabled. |
 | `404` | Service account or credential not found |
 | `409` | A server service account with that name already exists |
@@ -305,23 +307,12 @@ curl -X POST https://your-server/api/v1/installer-keys \
   -H "Content-Type: application/json" \
   -d '{
     "tenantId": "<tenant-guid>",
-    "keyType": "UsageBased",
     "friendlyName": "Field laptops",
     "allowedUses": 25
   }'
 ```
 
-`tenantId` and `keyType` are required. `friendlyName`, `allowedUses`, and `expiration` are optional. There is no `keyName` field. The response is `200 OK` and includes `keySecret`, which is only returned at creation. The same controller's `GET`, `PUT`, and `DELETE` routes take `tenantId` as a **query** parameter instead.
-
-`keyType` is sent as a **name**:
-
-| Name | Number | Meaning |
-|---|---|---|
-| `UsageBased` | `1` | Capped by `allowedUses`. The server overwrites any `expiration` you send with 24 hours from creation. |
-| `TimeBased` | `2` | Valid until `expiration`, so `expiration` is required in practice. |
-| `Persistent` | `3` | Never expires. |
-
-`Unknown` is not a usable key type. It is what an omitted `keyType` becomes, so send one of the names above. Name matching is case-insensitive, and the numeric form `1` to `3` is still accepted on read. `accessMode` on a service account behaves the same way.
+`tenantId` is required. `friendlyName`, `allowedUses`, `expiration`, and the three revocation policy flags `revokeBlocksAuth`, `revokeAutoUninstalls`, and `autoDelete` are optional. A key with neither `allowedUses` nor `expiration` is persistent and never stops installing on its own. `keyType` is accepted for compatibility with released callers and is otherwise ignored, so do not send it. There is no `keyName` field. The response is `200 OK` and includes `keySecret`, which is only returned at creation. The same controller's `GET`, `PUT`, `DELETE`, and the revoke and unrevoke routes take `tenantId` as a **query** parameter instead.
 
 ### Device listing is not tenant-filterable
 

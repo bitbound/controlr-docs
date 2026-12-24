@@ -11,11 +11,12 @@ All of them target `net10.0`. Nothing in the published set carries a Windows- or
 
 ## Published Packages
 
-The release pipeline packs the following project ids. Each is a valid `dotnet add package` argument.
+The release pipeline packs the following project ids. The eleven library packages are valid `dotnet add package` arguments. `ControlR.Mcp` is a global tool, installed with `dotnet tool install --global ControlR.Mcp`.
 
 | Package | What it is |
 |---|---|
 | `ControlR.ApiClient` | Typed client for the REST API. Details below. |
+| `ControlR.Mcp` | The stdio MCP server, published as a .NET global tool. See [MCP Server](/docs/api-reference/mcp-server). |
 | `ControlR.Viewer.Avalonia` | Embeddable Avalonia viewer control. Details below. |
 | `ControlR.Libraries.Avalonia` | Avalonia UI utilities shared by ControlR's desktop apps. Details below. |
 | `ControlR.Libraries.Api.Contracts` | DTOs and hub contracts shared by the API client and the server. Reference this if you write your own HTTP client and want the same types. |
@@ -31,7 +32,7 @@ The release pipeline packs the following project ids. Each is a valid `dotnet ad
 
 ### ControlR.ApiClient
 
-A typed .NET client for the ControlR REST API. Handles Personal Access Token and service-account `x-api-key` authentication, interactive bearer sessions with automatic token refresh, and provides strongly-typed methods for every endpoint (devices, installer keys, service accounts, logon tokens, file system, etc.).
+A typed .NET client for the ControlR REST API. Handles Personal Access Token and service-account `x-api-key` authentication, interactive bearer sessions with automatic token refresh, and provides typed client methods for the `V1`, `Internal`, and `Agent` surfaces (devices, installer keys, service accounts, logon tokens, file system, etc.).
 
 [![NuGet](https://img.shields.io/nuget/v/ControlR.ApiClient)](https://www.nuget.org/packages/ControlR.ApiClient/)
 

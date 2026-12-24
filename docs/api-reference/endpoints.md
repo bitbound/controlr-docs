@@ -63,7 +63,7 @@ After that check, the server resolves the tenant against the caller:
 - A server-scoped principal may name any tenant. That means a server service account. A signed-in user is not one of these for this check, even a user holding server-scope permissions.
 - Any other principal must name the tenant in its own claim. A mismatch is answered `403`, not `404`.
 
-Some endpoints replace that comparison with a permission check of their own and follow their own rule instead. The tenant-addressed authorization change log list is one; its row below states it.
+Some endpoints replace that comparison with a permission check of their own and follow their own rule instead. The tenant-addressed audit log list is one; its row below states it.
 
 Deprecated Internal routes have no such filter. They derive the tenant from the caller's claim and answer `403` for an unusable one, which is one reason a migrated caller should send the parameter explicitly.
 
@@ -71,37 +71,45 @@ Deprecated Internal routes have no such filter. They derive the tenant from the 
 
 All V1 routes live under the literal `/api/v1/...` path. The controllers are declared as API version `1.0`, the server assumes that version when a request does not state one, and the path segment is what selects the group. There is no separate version header to send.
 
-31 route groups, 131 routes.
+34 route groups, 156 routes.
 
 | Group | Routes | Group | Routes |
 |---|---|---|---|
-| [Authorization change logs](#authorization-change-logs) | 2 | [Server alert](#server-alert) | 2 |
+| [Audit logs](#audit-logs) | 3 | [Server alert](#server-alert) | 2 |
 | [Customers](#customers) | 6 | [Server logs](#server-logs) | 1 |
 | [Deployment options](#deployment-options) | 2 | [Server service accounts](#server-service-accounts) | 8 |
 | [Desktop preview](#desktop-preview) | 1 | [Server stats](#server-stats) | 1 |
 | [Device file system](#device-file-system) | 12 | [Tags](#tags) | 5 |
 | [Device groups](#device-groups) | 7 | [Tenant service accounts](#tenant-service-accounts) | 8 |
 | [Device tags](#device-tags) | 2 | [Tenant settings](#tenant-settings) | 5 |
-| [Devices](#devices) | 8 | [Tenants](#tenants) | 5 |
+| [Devices](#devices) | 9 | [Tenants](#tenants) | 5 |
 | [Effective permissions](#effective-permissions) | 1 | [Test email](#test-email) | 1 |
 | [Effective user preferences](#effective-user-preferences) | 1 | [User groups](#user-groups) | 7 |
-| [Installer keys](#installer-keys) | 5 | [User preferences](#user-preferences) | 4 |
+| [Installer keys](#installer-keys) | 7 | [User preferences](#user-preferences) | 4 |
 | [Invites](#invites) | 3 | [User server settings](#user-server-settings) | 2 |
 | [Logon tokens](#logon-tokens) | 2 | [User storage](#user-storage) | 3 |
 | [Permission assignments](#permission-assignments) | 10 | [Users](#users) | 8 |
 | [Personal access tokens](#personal-access-tokens) | 5 | [Version](#version) | 3 |
 | [Public server settings](#public-server-settings) | 1 | | |
+| [Script folders](#script-folders) | 4 | | |
+| [Script schedules](#script-schedules) | 10 | | |
+| [Scripts](#scripts) | 7 | | |
 
-### Authorization change logs
+The three script groups belong to the experimental scripting feature. They are listed for completeness, but the feature is off by default and its permissions are hidden until the `ExperimentalFeatures:EnableScripting` flag is on.
 
-`/api/v1/authorization-change-logs`
+### Audit logs
+
+`/api/v1/audit-logs`
 
 | Method | Path | Required parameters | Permission |
 |---|---|---|---|
-| GET | `/api/v1/authorization-change-logs` | `tenantId` (query) | `server.authorization-logs.read` or `tenant.authorization-logs.read` |
-| GET | `/api/v1/authorization-change-logs/server` | none | `server.authorization-logs.read` |
+| GET | `/api/v1/audit-logs` | `tenantId` (query) | `server.audit-logs.read` or `tenant.audit-logs.read` |
+| GET | `/api/v1/audit-logs/{auditLogId}` | `auditLogId` (route) | `server.audit-logs.read` or `tenant.audit-logs.read` |
+| GET | `/api/v1/audit-logs/server` | none | `server.audit-logs.read` |
 
-The tenant-addressed list accepts either permission. A holder of `server.authorization-logs.read` may name any tenant through `tenantId`. A holder of only `tenant.authorization-logs.read` sees their own tenant. A search filter is available as query parameters on the `AuthorizationChangeLogSearchQueryDto` binding.
+The tenant-addressed list accepts either permission. A holder of `server.audit-logs.read` may name any tenant through `tenantId`. A holder of only `tenant.audit-logs.read` sees their own tenant. A search filter is available as query parameters on the `AuditLogSearchQueryDto` binding.
+
+The list routes leave out each entry's before and after snapshots. The `{auditLogId}` route returns one entry with them. An entry outside the caller's tenant reach reads as missing, so the route cannot be used to probe for ids in another tenant.
 
 The `/server` route lists the audit entries that belong to no tenant, such as server service-account edits. It takes no `tenantId` because those rows have none.
 
@@ -195,14 +203,17 @@ Unlike the deprecated Internal twin, V1 has no `/download-archive/{deviceId}/for
 | GET | `/api/v1/devices/{deviceId}` | `deviceId` (route) | `device.read` |
 | GET | `/api/v1/devices/{deviceId}/desktop-sessions` | `deviceId` (route) | `device.read`, plus per-session desktop access |
 | PATCH | `/api/v1/devices/{deviceId}/alias` | `deviceId` (route), body | `device.alias.write` |
+| POST | `/api/v1/devices/{deviceId}/pwsh` | `deviceId` (route), `tenantId` (query), body | `device.script.execute` on the device |
 | DELETE | `/api/v1/devices/{deviceId}` | `deviceId` (route) | `device.delete` |
 | POST | `/api/v1/devices/delete-many` | body, `DeviceIds` required | `device.delete` per device |
 
-No route in this group takes `tenantId`. These routes resolve the caller's device access scope, so a server-scoped principal sees across tenants and a tenant principal sees its own.
+All routes in this group except `POST .../pwsh` take no `tenantId`. Those resolve the caller's device access scope, so a server-scoped principal sees across tenants and a tenant principal sees its own.
 
 `GET /api/v1/devices` and `GET /api/v1/devices/summary` stream the result as a sequence rather than returning one envelope object.
 
 `POST /api/v1/devices/delete-many` answers with both the deleted ids and the ids it refused, so check the response body instead of the status code alone.
+
+`POST /api/v1/devices/{deviceId}/pwsh` runs one PowerShell command on a connected device and returns its exit code and captured output. The body takes `Command` and `TimeoutSeconds` (1 to 300). A command that runs but reports errors answers `200` with its text in `stderr` and a non-zero `exitCode`. A command that outlives its timeout answers `200` with `timedOut` set. Output fields carry a truncation flag each. The route checks `device.script.execute`, a permission of the experimental scripting feature that the assignable catalog hides while the feature flag is off, so the Permissions page cannot grant it.
 
 ### Effective permissions
 
@@ -235,8 +246,10 @@ Returns the effective value of each preference the calling user can hold, togeth
 | GET | `/api/v1/installer-keys/{keyId}/usages` | `keyId` (route), `tenantId` (query) | `installer-key.self.read` or `installer-key.others.read` |
 | PUT | `/api/v1/installer-keys/{keyId}` | `keyId` (route), `tenantId` (query), body | `installer-key.self.write` or `installer-key.others.write` |
 | DELETE | `/api/v1/installer-keys/{keyId}` | `keyId` (route), `tenantId` (query) | `installer-key.self.write` or `installer-key.others.write` |
+| POST | `/api/v1/installer-keys/{keyId}/revoke` | `keyId` (route), `tenantId` (query), body | `installer-key.self.write` or `installer-key.others.write` |
+| POST | `/api/v1/installer-keys/{keyId}/unrevoke` | `keyId` (route), `tenantId` (query) | `installer-key.self.write` or `installer-key.others.write` |
 
-`POST` is the only route that returns the key secret, and it returns it once. `PUT` renames a key and answers `204`. Usage rows are recorded by the server when an agent installs with a key, and there is no endpoint that increments them.
+`POST` is the only route that returns the key secret, and it returns it once. Its body takes `AllowedUses` and `Expiration` to bound the key, and `RevokeBlocksAuth`, `RevokeAutoUninstalls`, and `AutoDelete` to set its revocation policies. The `KeyType` member is accepted for compatibility with released callers and is otherwise ignored. `PUT` renames a key and answers `204`. `DELETE` answers `409` while devices are still linked to the key. `POST .../revoke` takes a reason of `Retired`, `Compromised`, or `Other`, an omitted reason recorded as `Retired`, and answers `204`. `POST .../unrevoke` answers `409` when the revocation commanded an uninstall or the key has expired or run out of uses. Usage rows are recorded by the server when an agent installs with a key, and there is no endpoint that increments them. The usages route takes optional `page`, `pageSize` (1 to 200), and `search` query parameters, and reports the retention window in its `HistoryDays` field.
 
 ### Invites
 
@@ -256,10 +269,12 @@ Accepting an invite is not part of V1. The anonymous accept route is on the depr
 
 | Method | Path | Required parameters | Permission |
 |---|---|---|---|
-| POST | `/api/v1/logon-tokens/user` | body, includes `DeviceId`, `TenantId`, `UserId` | `device.logon-token.create` on the device |
+| POST | `/api/v1/logon-tokens/user` | body, includes `DeviceId`, `TenantId`, `UserId` | `device.logon-token.create` on the device, plus `tenant.permissions.write` when `UserId` is not the caller |
 | POST | `/api/v1/logon-tokens/external` | body, includes `DeviceId`, `TenantId`, `UserCorrelationId` (required) | `device.logon-token.create` on the device |
 
 Both routes carry the tenant in the request body rather than the query string. The `external` route creates a transient user identity from a correlation id you supply, which suits an integration that has its own account system. Both accept optional `Permissions`, `AllowedDesktopSessionIds`, `SessionCorrelationId`, and `ExpirationMinutes`.
+
+The `user` route is for an existing internal account that holds no permissions. The account is only a sign-in identity, and the token's grants are the session's only authority. Do not use it to hand another person the permissions of an account that already has them.
 
 ### Permission assignments
 
@@ -301,6 +316,54 @@ These are self-service routes for the calling user's own tokens. Managing anothe
 | GET | `/api/v1/public-server-settings` | none | Anonymous |
 
 Returns `IsPublicRegistrationEnabled`, `DisableDesktopPreview`, and `PublicBaseUrl`. The last one is what the server has for `AppOptions:PublicBaseUrl`, and it is `null` when that setting is unset. `IsPublicRegistrationEnabled` is computed, so it is `true` when public registration is on or when no user exists yet and first-user self-registration has not been disabled. The response is cached for 60 seconds.
+
+### Script folders
+
+`/api/v1/script-folders`
+
+Experimental scripting feature. The routes exist regardless of the feature flag, but their permissions are hidden from the assignable catalog until `ExperimentalFeatures:EnableScripting` is on.
+
+| Method | Path | Required parameters | Permission |
+|---|---|---|---|
+| POST | `/api/v1/script-folders` | `tenantId` (query), body | `tenant.scripts.write` or `tenant.scripts.self.write` |
+| GET | `/api/v1/script-folders` | `tenantId` (query) | `tenant.scripts.read`, `tenant.scripts.self.write`, or `tenant.scripts.others.read` |
+| PUT | `/api/v1/script-folders/{folderId}` | `folderId` (route), `tenantId` (query), body | `tenant.scripts.write` or `tenant.scripts.self.write` |
+| DELETE | `/api/v1/script-folders/{folderId}` | `folderId` (route), `tenantId` (query) | `tenant.scripts.delete` or `tenant.scripts.self.write` |
+
+### Script schedules
+
+`/api/v1/script-schedules`
+
+Experimental scripting feature, same gating as [Script folders](#script-folders).
+
+| Method | Path | Required parameters | Permission |
+|---|---|---|---|
+| POST | `/api/v1/script-schedules` | `tenantId` (query), body | `tenant.script-schedules.write` |
+| GET | `/api/v1/script-schedules` | `tenantId` (query) | `tenant.script-schedules.read` |
+| GET | `/api/v1/script-schedules/{scheduleId}` | `scheduleId` (route), `tenantId` (query) | `tenant.script-schedules.read` |
+| PUT | `/api/v1/script-schedules/{scheduleId}` | `scheduleId` (route), `tenantId` (query), body | `tenant.script-schedules.write` |
+| DELETE | `/api/v1/script-schedules/{scheduleId}` | `scheduleId` (route), `tenantId` (query) | `tenant.script-schedules.delete` |
+| POST | `/api/v1/script-schedules/target-preview` | `tenantId` (query), body | `tenant.script-schedules.read` |
+| POST | `/api/v1/script-schedules/{scheduleId}/run` | `scheduleId` (route), `tenantId` (query) | `tenant.script-schedules.write` |
+| POST | `/api/v1/script-schedules/{scheduleId}/runs/search` | `scheduleId` (route), `tenantId` (query), body | `tenant.script-schedules.read` |
+| POST | `/api/v1/script-schedules/{scheduleId}/runs/{runId}/results/search` | route ids, `tenantId` (query), body | `tenant.script-schedules.read` |
+| GET | `/api/v1/script-schedules/{scheduleId}/runs/{runId}/results/{resultId}/output` | route ids, `tenantId` (query) | `tenant.script-schedules.read` |
+
+### Scripts
+
+`/api/v1/scripts`
+
+Experimental scripting feature, same gating as [Script folders](#script-folders).
+
+| Method | Path | Required parameters | Permission |
+|---|---|---|---|
+| POST | `/api/v1/scripts` | `tenantId` (query), body | `tenant.scripts.write` or `tenant.scripts.self.write` |
+| GET | `/api/v1/scripts` | `tenantId` (query) | `tenant.scripts.read`, `tenant.scripts.self.write`, or `tenant.scripts.others.read` |
+| GET | `/api/v1/scripts/{scriptId}` | `scriptId` (route), `tenantId` (query) | `tenant.scripts.read`, `tenant.scripts.self.write`, or `tenant.scripts.others.read` |
+| PUT | `/api/v1/scripts/{scriptId}` | `scriptId` (route), `tenantId` (query), body | `tenant.scripts.write` or `tenant.scripts.self.write` |
+| PUT | `/api/v1/scripts/{scriptId}/folder` | `scriptId` (route), `tenantId` (query), body | `tenant.scripts.write` or `tenant.scripts.self.write` |
+| DELETE | `/api/v1/scripts/{scriptId}` | `scriptId` (route), `tenantId` (query) | `tenant.scripts.delete` or `tenant.scripts.self.write` |
+| GET | `/api/v1/scripts/{scriptId}/schedules` | `scriptId` (route), `tenantId` (query) | `tenant.scripts.read`, `tenant.scripts.self.write`, or `tenant.scripts.others.read` |
 
 ### Server alert
 
@@ -710,12 +773,15 @@ These groups exist only under `/api/v1/`. There is no `/api/...` controller for 
 - Server service accounts
 - Deployment options
 - The tenants list
+- Script folders
+- Script schedules
+- Scripts
 
 ---
 
 ## Agent endpoints (`/api/agent/*`)
 
-These are the HTTP calls a device agent makes. The device and bundle-metadata routes are anonymous and authenticate the agent with installer-key credentials. `/api/agent/deployment-options` instead requires an agent-signature request. Three controllers serve this surface, and the device and update controllers are each mounted under a legacy root for agents that predate the `/api/agent` prefix.
+These are the HTTP calls a device agent makes. The device and bundle-metadata routes are anonymous and authenticate the agent with installer-key credentials. `/api/agent/deployment-options` instead requires an agent-signature request. Five controllers serve this surface, and the device and update controllers are each mounted under a legacy root for agents that predate the `/api/agent` prefix.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
@@ -724,6 +790,8 @@ These are the HTTP calls a device agent makes. The device and bundle-metadata ro
 | GET | `/api/agent/updates/get-bundle-metadata/{runtime}` | Anonymous | Download metadata for the agent bundle. `runtime` is a runtime identifier such as `win-x64` |
 | GET | `/api/agent-update/get-bundle-metadata/{runtime}` | Anonymous | Legacy alias of the route above |
 | GET | `/api/agent/deployment-options` | Agent signature | Return the deployment values the server wants this device's install to use, currently the tenant's instance id. The device is resolved from the signature, so the answer is scoped to its own tenant |
+| GET | `/api/agent/script-dispatches` | Agent signature | Return the next script dispatch for the device |
+| POST | `/api/agent/script-results` | Agent signature | Submit the result of a dispatched script |
 
 Responses from the bundle-metadata route are cached for 600 seconds. Apart from these routes, an agent's traffic travels over the `AgentHub`.
 
@@ -731,19 +799,21 @@ Responses from the bundle-metadata route are cached for 600 seconds. Apart from 
 
 ## SignalR hubs
 
-Two hubs are mapped: `/hubs/agent` and `/hubs/viewer`.
+Three hubs are mapped: `/hubs/agent`, `/hubs/viewer`, and `/hubs/assist`.
 
 **Protocol.** The server registers both the MessagePack and JSON hub protocols. No ControlR client adds MessagePack, and JSON is the .NET client default, so real traffic negotiates JSON. MessagePack is offered, not used. The server registers the JSON protocol with case-insensitive property names. Contract DTOs carry `MessagePackObject` attributes, so the MessagePack path is wired on the DTO side, and a client that asks for it can work. Nothing in the shipped product asks for it.
 
 ### AgentHub (`/hubs/agent`)
 
-The hub class carries no `[Authorize]`, so the connection is anonymous. Device identity is carried by the update payload rather than by the connection. `UpdateDeviceSigned` is the only way a device reports state; the unsigned `UpdateDevice` method was removed from the hub contract. The signed route verifies the signature against the stored key, or against the key the payload presents when the device has none yet, and rejects a stale timestamp. A payload naming a device the server has never seen is rejected as an unknown device unless `AllowAgentsToSelfBootstrap` is enabled, and self-bootstrap only works on a single-tenant server.
+The hub class carries no `[Authorize]`, so the connection is anonymous. Device identity is carried by the update payload rather than by the connection. `AuthenticateAgent` and `SendDeviceHeartbeat` are the current ways a device reports state. `UpdateDeviceSigned` is obsolete and delegates to `AuthenticateAgent`. The signed route verifies the signature against the stored key, or against the key the payload presents when the device has none yet, and rejects a stale timestamp. A payload naming a device the server has never seen is rejected as an unknown device unless `AllowAgentsToSelfBootstrap` is enabled, and self-bootstrap only works on a single-tenant server.
 
 **Agent to server.** These are the methods the agent invokes. They are the `IAgentHub` surface, and it is the whole invokable surface of this hub.
 
 | Method | Parameters | Returns |
 |---|---|---|
-| `UpdateDeviceSigned` | `SignedDto<DeviceUpdateRequestDto>` | `HubResult<DeviceResponseDto>` |
+| `AuthenticateAgent` | `SignedDto<DeviceUpdateRequestDto>` | `HubResult<DeviceResponseDto>` |
+| `SendDeviceHeartbeat` | `DeviceUpdateRequestDto` | `HubResult` |
+| `UpdateDeviceSigned` | Obsolete, use `AuthenticateAgent` and `SendDeviceHeartbeat`. `SignedDto<DeviceUpdateRequestDto>` | `HubResult<DeviceResponseDto>` |
 | `SendChatResponse` | `ChatResponseHubDto` | `bool` |
 | `SendTerminalOutputToViewer` | `viewerConnectionId`, `TerminalOutputDto` | `void` |
 | `GetFileStreamFromViewer` | `FileUploadHubDto` | `ChannelReader<byte[]>` |
@@ -752,13 +822,14 @@ The hub class carries no `[Authorize]`, so the connection is anonymous. Device i
 | `SendFileContentStream` | `streamId`, `ChannelReader<byte[]>` | `HubResult` |
 | `SendSubdirectoriesStream` | `streamId`, `ChannelReader<FileSystemEntryDto[]>` | `void` |
 
-`UpdateDeviceSigned` is how a device reports state. The stream methods push chunked file, directory, and preview data toward the viewer that asked for it, keyed by the `streamId` the server issued.
+`AuthenticateAgent` and `SendDeviceHeartbeat` are how a device reports state. The stream methods push chunked file, directory, and preview data toward the viewer that asked for it, keyed by the `streamId` the server issued.
 
 **Server to agent.** These are `IAgentHubClient` methods. The server invokes them on the agent, so an agent implements them, and a viewer never calls them directly. A viewer's request reaches the agent through the `ViewerHub` method that relays it.
 
 | Method | Parameters |
 |---|---|
 | `CloseChatSession` | `sessionId`, `targetProcessId` |
+| `CancelPwsh` | `PwshCancelRequestDto` |
 | `CloseTerminalSession` | `terminalSessionId` |
 | `CreateDirectory` | `CreateDirectoryHubDto` |
 | `CreateRemoteControlSession` | `RemoteControlSessionRequestDto` |
@@ -769,6 +840,8 @@ The hub class carries no `[Authorize]`, so the connection is anonymous. Device i
 | `GetActiveDesktopSessions` | none |
 | `GetLogFiles` | none |
 | `GetPathSegments` | `GetPathSegmentsHubDto` |
+| `DispatchScript` | `ScriptDispatchRequestDto` |
+| `ExecutePwsh` | `PwshExecuteRequestDto` |
 | `GetPwshCompletions` | `PwshCompletionsRequestDto` |
 | `GetRootDrives` | `GetRootDrivesRequestDto` |
 | `InvokeCtrlAltDel` | `InvokeCtrlAltDelRequestDto` |
@@ -793,7 +866,7 @@ The hub class carries no `[Authorize]`, so the connection is anonymous. Device i
 
 The hub carries `[Authorize]`, so a viewer needs an authenticated session. Beyond that, an operation authorizes the caller against the specific device permission it needs, through one shared check. Terminal input needs `device.terminal.use`, a remote-control or VNC request needs `device.remote-control.connect` or `device.vnc-relay.connect`, a refresh needs `device.read`, and so on. A refused check comes back as a `HubResult` failure whose reason is "Forbidden." Holding the connection does not grant access to a device.
 
-**Viewer to server.** This is the `IViewerHub` surface, 46 methods. Most of it was doubled during 2026-09 (v0.28.x). The positional-argument form became `[Obsolete]` in favor of a DTO-based `*2` method, and the device id moved inside the DTO. 22 methods carry the obsolete marker. Call the current form. The obsolete form is still invokable, and several of them return a bare value where the replacement wraps the answer in `HubResult`, so a null or empty answer is ambiguous on the old form and explicit on the new one.
+**Viewer to server.** This is the `IViewerHub` surface, 47 methods. Most of it was doubled during 2026-09 (v0.28.x). The positional-argument form became `[Obsolete]` in favor of a DTO-based `*2` method, and the device id moved inside the DTO. 22 methods carry the obsolete marker. Call the current form. The obsolete form is still invokable, and several of them return a bare value where the replacement wraps the answer in `HubResult`, so a null or empty answer is ambiguous on the old form and explicit on the new one.
 
 | Method | Status | Parameters |
 |---|---|---|
@@ -821,7 +894,8 @@ The hub carries `[Authorize]`, so a viewer needs an authenticated session. Beyon
 | `RequestRemoteControlSession2` | Obsolete, use `RequestRemoteControlSession3` | `RemoteControlSessionRequestDto` |
 | `RequestRemoteControlSession3` | current | `RemoteControlSessionRequestDto` |
 | `RequestVncSession` | Obsolete, use `RequestVncSession2` | `deviceId`, `VncSessionRequestDto` |
-| `RequestVncSession2` | current | `VncSessionRequestDto` |
+| `RequestVncSession2` | Obsolete, use `RequestVncSession3` | `VncSessionRequestDto` |
+| `RequestVncSession3` | current | `StartVncSessionRequestDto` |
 | `SendAgentUpdateTrigger` | Obsolete, use `SendAgentUpdateTrigger2` | `deviceId` |
 | `SendAgentUpdateTrigger2` | current | `SendAgentUpdateTriggerRequestDto` |
 | `SendChatMessage` | Obsolete, use `SendChatMessage2` | `deviceId`, `ChatMessageHubDto` |
@@ -858,13 +932,17 @@ Subscribing to heartbeats is capped at 100 device ids per call.
 
 ---
 
+### AssistHub (`/hubs/assist`)
+
+Assist sessions are owned by a tenantless session that the first technician joins with their own tenant claim. The `IAssistHub` surface has six methods: `CancelAssistConsent`, `CreateAssistSession`, `EndAssistSession`, `JoinAssistSession`, `RemoveAssistViewer`, and `RespondToAssistConsent`. The `IAssistHubClient` surface has seven methods.
+
 ## Route inventory
 
 | Surface | Routes | Notes |
 |---|---|---|
-| V1 (`/api/v1/*`) | 131 | 31 groups |
+| V1 (`/api/v1/*`) | 156 | 34 groups |
 | Internal (`/api/*`) | 79 | 22 controllers, 71 marked deprecated |
-| Agent (`/api/agent/*`, plus two legacy aliases) | 5 | 3 controllers; the device and update controllers are each mounted twice |
+| Agent (`/api/agent/*`, plus two legacy aliases) | 5 | 5 controllers; the device and update controllers are each mounted twice |
 | Identity API under `/api/auth` | 10 | Framework-provided, mapped only when `EnableInteractiveBearerLogin` is set |
 
 Every HTTP route the server exposes is listed above, and the hub method lists are complete. A hub method not named on this page is not invokable.

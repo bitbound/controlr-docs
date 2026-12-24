@@ -33,7 +33,7 @@ Both token formats are `{hex-id}:{secret}`. See [How the id half is encoded](#ho
 
 ## 1. Personal Access Tokens (PATs)
 
-A PAT authenticates as the user who created it, with that user's effective permissions and tenant. Create tokens in the **Access Tokens** page at `/personal-access-tokens`, or through the API using the user's existing credentials.
+A PAT authenticates as the user who created it, with that user's tenant. An `InheritOwner` PAT inherits the owner's effective permissions. A `Restricted` PAT carries only the scopes granted to the token itself. Create tokens in the **Access Tokens** page at `/personal-access-tokens`, or through the API using the user's existing credentials.
 
 **Token format:** `<tokenIdHex>:<secret>`. The server generates the secret itself as a URL-safe base64 string, and the full token is shown once at creation.
 
@@ -105,14 +105,16 @@ There is no `controlr:tenant:id` claim, because server-scoped service accounts a
 
 ## 3. Logon Tokens
 
-Logon tokens grant browser access to a single device, scoped to either an existing user or a transient external user created on the fly. They are single-use, since validation consumes the token, and they expire. Both V1 routes default to 15 minutes and accept `expirationMinutes` from 1 to 1440. A separate request field, `sessionExpirationMinutes` (5 to 1440, default 480), sets how long the browser session minted at redemption stays valid. That session is an absolute deadline counted from redemption, not refreshed by activity, so a long-lived technician session comes from raising `sessionExpirationMinutes`, not `expirationMinutes`.
+Logon tokens grant browser access to a single device. The user route binds the token to an existing internal account. The external route creates a transient guest account for a user in an external system. They are single-use, since validation consumes the token, and they expire. Both V1 routes default to 15 minutes and accept `expirationMinutes` from 1 to 1440. A separate request field, `sessionExpirationMinutes` (5 to 1440, default 480), sets how long the browser session minted at redemption stays valid. That session is an absolute deadline counted from redemption, not refreshed by activity, so a long-lived technician session comes from raising `sessionExpirationMinutes`, not `expirationMinutes`. The session is confined to the device access page. Account management pages and passkey creation refuse it, the main UI shows a notice in place of the shell, and the cookie is never rebuilt from the account record, so the token's grants stay the session's only authority.
 
 | Kind | Route | Creator | Use case |
 |---|---|---|---|
-| User | `POST /api/v1/logon-tokens/user` | Any principal holding the device logon-token permission | Grant someone a browser session pinned to one device |
-| External | `POST /api/v1/logon-tokens/external` | Service account, or a user in the same tenant | Open a browser session on behalf of a user in an external system |
+| User | `POST /api/v1/logon-tokens/user` | The account's own user, or a holder of the device logon-token permission and `tenant.permissions.write` | Open a browser session for an existing internal account |
+| External | `POST /api/v1/logon-tokens/external` | Service account, or a user in the same tenant | Open a browser session for a user in an external system |
 
-**Create a user logon token:**
+The user route names its target in `userId`. A caller may name their own account, or any account in the tenant when they hold `tenant.permissions.write`. Either case also requires `device.logon-token.create` on the device. Any other target is refused with `403`. The account is only a sign-in identity, and the token's grants are the session's only authority.
+
+**Create a logon token for an internal account:**
 
 ```bash
 curl -X POST https://your-server/api/v1/logon-tokens/user \
@@ -155,9 +157,9 @@ Every entry has to be a real permission name, and each one applies to the token'
 
 The `deviceId` and `tenantId` pair must describe a device that really belongs to that tenant. A mismatch is answered with `400`. A caller that is not a server principal is additionally checked against its own tenant claim.
 
-The external route's call creates or finds a transient user in the target tenant (`ext-{userCorrelationId}`, email `ext-{userCorrelationId}@controlr.local`) with no password and no permission assignments of its own. What the opened page can do comes from the token's own grants, described above. Cleanup is automatic after `ControlR_AppOptions__ExternalUserCleanupAfterDays` days of inactivity (default 30). Setting that option below 1 disables cleanup.
+The external route's call creates or finds a transient user in the target tenant. The username is `ext-{tenantId:N}-{sha256 digest of the correlation id}`, and the email is that username plus `@controlr.local`. The account has no password and no permission assignments of its own. What the opened page can do comes from the token's own grants, described above. The transient user account is not removed automatically. The token is deleted once it expires or is used, and its grants are removed after `ControlR_AppOptions__LogonTokenGrantCleanupAfterDays` days (default 21). Setting that option below 1 disables the grant cleanup.
 
-The unversioned `POST /api/logon-tokens` route still exists but is deprecated in favor of `/api/v1/logon-tokens/user`. It takes only `deviceId` and derives tenant and user from the caller's claims, which means it needs a session carrying a tenant claim. A bearer token works only when `EnableInteractiveBearerLogin` is on.
+The unversioned `POST /api/logon-tokens` route still exists but is deprecated in favor of `/api/v1/logon-tokens/user`. It takes `deviceId` plus optional `expirationMinutes`, `sessionExpirationMinutes`, and `scopes`, and takes tenant and user from the caller's claims. A bearer token works only when `EnableInteractiveBearerLogin` is on.
 
 ## How the id half is encoded
 
@@ -175,12 +177,12 @@ Take the string from a server response instead of computing it. Creating a crede
 
 | Status | Meaning |
 |---|---|
-| `400` | Invalid request (missing or invalid fields, malformed token format) |
+| `400` | Invalid request (missing or invalid fields) |
 | `401` | Missing, invalid, expired, revoked, or throttled credentials |
-| `403` | Authenticated but not authorized (missing permission, disabled account, tenant mismatch) |
+| `403` | Authenticated but not authorized (missing permission, tenant mismatch) |
 | `404` | Target resource not found, or hidden because the caller may not see it |
 
-`429` does appear from ControlR, but not from these schemes. The only rate limiter that returns it, and the only one that sets `Retry-After`, is attached to the anonymous sign-in endpoints under `/api/auth`. Credential failures are throttled in the authentication handler and answered with `401`.
+`429` does appear from ControlR, but not from these schemes. The `429` responses come from the ASP.NET Core rate limiter, which covers the anonymous `/api/auth` endpoints and agent script-result intake. The global rejection handler sets `Retry-After` for every rejection. Credential failures are throttled in the authentication handler and answered with `401`.
 
 Authentication errors on `/api/*` return an `application/problem+json` body, including the ones the pipeline produces before a controller runs. See [API Overview](/docs/api/overview#error-handling) for the schema.
 

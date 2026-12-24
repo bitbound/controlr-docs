@@ -5,7 +5,7 @@ title: Remote Control
 
 ## Overview
 
-Remote Control streams and controls the screen of a remote desktop session from the browser. Screen frames and screen region updates travel over a WebSocket relay hosted by the ControlR server, and remote control commands and events travel the SignalR connection. The browser holds one end of that relay and the desktop client running in the target session holds the other. The agent does not carry the screen data. It checks the on-device permission, then hands the relay address to the desktop client over the agent's local IPC channel, and the desktop client opens its own connection. The desktop client performs the actual capture and input simulation. The device needs a logged-in graphical session for a desktop client to attach to.
+Remote Control streams and controls the screen of a remote desktop session from the browser. Screen frames, remote control commands, and events travel over a WebSocket relay hosted by the ControlR server. SignalR handles session setup and control actions outside the stream. The browser holds one end of that relay and the desktop client running in the target session holds the other. The agent does not carry the screen data. It checks the on-device permission, then hands the relay address to the desktop client over the agent's local IPC channel, and the desktop client opens its own connection. The desktop client performs the actual capture and input simulation. The device needs a logged-in graphical session for a desktop client to attach to.
 
 Access requires the `device.remote-control.connect` permission. It gates the menu entry, the session list, and starting a session.
 
@@ -67,7 +67,7 @@ The **Extras** popover holds a **Metrics** switch, plus a per-session **DirectX*
 | Tap and hold, then drag | Left click-and-drag |
 | One-finger drag (Scale mode) | Pan |
 
-Touch mode also adds two toolbar toggles: **Scroll Mode**, which turns one-finger drags into scroll-wheel events, and **Virtual Keyboard**.
+Touch mode also adds two toolbar toggles: **Scroll Mode**, which turns one-finger drags into scroll-wheel events, and **Virtual Keyboard**. The **Input** menu also gains a strip of system keys on phones. See [Capture System Shortcuts in Fullscreen](#capture-system-shortcuts-in-fullscreen).
 
 ## Settings
 
@@ -123,6 +123,16 @@ Keyboard input can be configured as a default in Settings under **Default Keyboa
 | **Physical** | Simulates the same physical key position on the remote machine, regardless of keyboard layout |
 | **Virtual** | Prefers the logical key or character value, so pressing a key types that same character regardless of the remote layout |
 
+## Capture System Shortcuts in Fullscreen
+
+Keys with system meaning, such as Win and Alt+Tab, act on your own computer by default even while a session is fullscreen. The **Fullscreen System Shortcuts** setting on the Settings page turns this around. It is off by default. While a session is fullscreen with the setting on, those keys go to the remote device instead. Hold Esc to leave fullscreen. The capture needs a Chromium-based browser such as Chrome or Edge. Each session can turn the capture off from the **Input** menu, and that choice does not change the saved setting.
+
+On phones, the **Input** menu also has a system keys strip. Toggle buttons hold modifiers such as Win, Ctrl, Alt, and AltGr without sending anything. Quick buttons send Del, Esc, and Tab. Pressing another key sends the whole combination and releases every held modifier. Tapping a toggle and then releasing it sends that key on its own. The available modifiers depend on the remote device's operating system.
+
+### Microsoft Edge may block the page
+
+Locking the keyboard while fullscreen is also something scam sites do, so the Microsoft Edge scareware blocker can flag a ControlR server, block the page, or show a scam warning. An admin can exempt the server by adding its address to the `ScarewareBlockerAllowListDomains` enterprise policy. The related policies are `ScarewareBlockerProtectionEnabled`, which turns the blocker on or off, `ScarewareBlockerBlocksDetectedSitesEnabled`, which blocks sites the blocker flags, and `ScarewareBlockerSendDetectedSitesToSmartScreenEnabled`, which reports flagged sites to SmartScreen and is off by default. The policies need Edge 142 or newer on Windows or macOS.
+
 ## Server Notifications
 
 Remote users are notified when a session starts. The user preference is the **Notify users when a remote control session starts** checkbox on the Settings page, on by default. The tenant setting `notify-user-on-session-start` (configurable at `/tenant-settings`, with options "Use individual account setting", "Always notify users", and "Never notify users") overrides it. The server resolves the effective value when the session starts, so a tenant enforcement always wins.
@@ -136,7 +146,7 @@ The **Ctrl+Alt+Del** button sits under "Security" in the **Input** popover. It r
 | Permission code | Gates |
 |-----------------|-------|
 | `device.remote-control.connect` | Menu entry, session list, and session start |
-| `device.remote-control.interact` | The mouse, keyboard, wheel, and typed-text controls in the **Input** popover |
+| `device.remote-control.interact` (reported by the server, but the browser UI does not hide input controls for it today) | The mouse, keyboard, wheel, and typed-text controls in the **Input** popover |
 | `device.desktop-preview.read` | The **Preview** button on session cards |
 | `device.remote-control.block-input` | The **Block User Input** toggle (Windows only) |
 | `device.remote-control.privacy-screen` | The **Privacy Screen** switch in the **View** popover (Windows only) |

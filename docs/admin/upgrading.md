@@ -7,7 +7,7 @@ title: Upgrading
 
 An upgrade replaces the server image or the server files. The server migrates the database schema itself during startup. Every agent then upgrades itself by downloading the new bundle from that server. No other component has a manual migration step.
 
-ControlR is pre-1.0. Behavior changes between version increments, and each release notes page opens with a **Breaking Changes** section. Read it for every version between your current one and the target.
+ControlR is pre-1.0. Behavior changes between version increments, and each release notes page puts a **Breaking Changes** section at or near the top. Read it for every version between your current one and the target.
 
 ### Version tags
 
@@ -33,6 +33,8 @@ Migrations add columns and backfill them, so existing records survive. What they
 ### The agents
 
 Every agent compares its installed bundle against the bundle the server publishes, on start, on every hub reconnect, and on a six hour timer. When the two SHA-256 hashes differ, the agent downloads the installer the server is currently offering and runs it, which replaces the installed bundle and restarts the agent process. A server upgrade therefore fans out to your whole fleet without anyone clicking anything. There is no server-side setting that holds agents on the old version. The only brake is the per-agent developer option `DisableAutoUpdate`, which has to be set on each agent before the upgrade.
+
+v0.31.54.0 moved agent, desktop client, and Assist files under a publisher directory, for example `C:\Program Files\Bitbound\ControlR` on Windows and `/usr/local/bin/Bitbound/ControlR` on Linux. An existing install moves itself during its next automatic update, and its settings file is staged into the new location. Log files written before the move stay where they were.
 
 Each server start also marks every device and every user offline in the database. Devices reappear as agents reconnect. Expect remote control and terminal sessions to drop, both at the server restart and at each agent's own reinstall.
 
@@ -114,7 +116,7 @@ curl http://127.0.0.1:5120/health
 # Healthy
 ```
 
-`Healthy` means the process got past migrations and is answering requests, because migrations complete before the app starts listening. It does not mean the database is fine. The only registered check is the built-in self check, so this endpoint reports `Healthy` while PostgreSQL is unreachable.
+`Healthy` means the process got past migrations and is answering requests, because migrations complete before the app starts listening. It does not mean the database is fine. With Redis disabled, as in the default Compose file, the only registered check is the built-in self check. Redis adds its own health check when enabled, so this endpoint reports `Healthy` while PostgreSQL is unreachable.
 
 Confirm which build is serving:
 

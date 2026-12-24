@@ -54,12 +54,15 @@ When accessing logs from the Remote Logs page, files are streamed from the agent
 
 | Platform | Path |
 |----------|------|
-| **Windows (Release)** | `C:\ProgramData\ControlR\{instance-id}\Logs\ControlR.Agent\LogFile{date}.log` |
-| **Windows (Debug)** | `C:\ProgramData\ControlR\Debug\{instance-id}\Logs\ControlR.Agent\LogFile{date}.log` |
-| **macOS / Linux (elevated)** | `/var/log/controlr/{instance-id}/ControlR.Agent/LogFile{date}.log` |
-| **macOS / Linux (user)** | `~/.controlr/{instance-id}/logs/ControlR.Agent/LogFile{date}.log` |
+| **Windows (Release)** | `C:\ProgramData\Bitbound\ControlR\{instance-id}\Logs\ControlR.Agent\LogFile{date}.log` |
+| **Windows (Debug)** | `C:\ProgramData\Bitbound\ControlR\Debug\{instance-id}\Logs\ControlR.Agent\LogFile{date}.log` |
+| **macOS (elevated)** | `/private/var/log/bitbound/controlr/{instance-id}/ControlR.Agent/LogFile{date}.log` |
+| **Linux (elevated)** | `/var/log/bitbound/controlr/{instance-id}/ControlR.Agent/LogFile{date}.log` |
+| **macOS / Linux (user)** | `~/.bitbound/controlr/{instance-id}/logs/ControlR.Agent/LogFile{date}.log` |
 
-Desktop client logs follow the same pattern under `ControlR.DesktopClient` (on macOS and Linux, elevated processes log under `/var/log/controlr` and each user logs under their own `~/.controlr`). Installer logs follow it under `ControlR.Agent.Installer`.
+Desktop client logs follow the same pattern under `ControlR.DesktopClient` (on macOS and Linux, elevated processes log under the `bitbound/controlr` log root and each user logs under their own `~/.bitbound/controlr`). Installer logs follow it under `ControlR.Agent.Installer`.
+
+An install that predates the publisher directory keeps its old log paths, `C:\ProgramData\ControlR\...`, `/var/log/controlr/...`, and `~/.controlr/...`, until its next automatic update moves it. The logs written before the move stay at the old paths. See [Upgrading](/docs/admin/upgrading).
 
 ## Next
 

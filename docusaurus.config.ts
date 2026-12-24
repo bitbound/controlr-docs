@@ -26,10 +26,12 @@ const config: Config = {
   projectName: 'ControlR',
 
   onBrokenLinks: 'warn',
-  onBrokenMarkdownLinks: 'warn',
 
   markdown: {
     mermaid: true,
+    hooks: {
+      onBrokenMarkdownLinks: 'warn',
+    },
   },
 
   i18n: {
@@ -45,7 +47,7 @@ const config: Config = {
           sidebarPath: './sidebars.ts',
           // Remove this to remove the "edit this page" links.
           editUrl:
-            'https://github.com/bitbound/controlr-docs/edit/main/',
+            'https://github.com/bitbound/controlr-docs/edit/dev/',
         },
         blog: false,
         theme: {

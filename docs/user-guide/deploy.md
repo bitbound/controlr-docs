@@ -19,24 +19,18 @@ The page shows no install scripts until it has an installer key secret. It opens
 
 ### Create New Key
 
-| Field | Applies to |
-|-------|------------|
-| **Key Type** | Radio group with **Usage-Based**, **Time-Based**, and **Persistent**. Nothing is preselected, so pick one before generating |
-| **Friendly Name (Optional)** | Any key type |
-| **Total uses allowed** | **Usage-Based** only, minimum 1 |
-| **Expiration Date**, **Expiration Time** | **Time-Based** only |
+| Field | Description |
+|-------|-------------|
+| **Friendly Name (Optional)** | Optional name for the key |
+| **Limit the number of installs** | Check it to cap the key, then enter **Total installs allowed** (minimum 1). Each install consumes one use |
+| **Limit the key lifetime** | Check it to end the key at a moment, then set **Expiration Date** and **Expiration Time** |
+| **Revocation Policy** | **Block device sign-in when revoked**, **Uninstall its agents when revoked**, and **Remove the key the next time it is checked after it expires or runs out of uses**. See [Installer Keys](/docs/user-guide/installer-keys#revoking-a-key) for what each does |
 
-The key types behave as follows:
-
-- **Usage-Based**: the key works for the number of installs you allow. The server also stamps an expiration 24 hours after creation. The page states the key expires after the chosen number of uses or after 24 hours, whichever comes first. Each install consumes one use.
-- **Time-Based**: the key works until the date and time you set. Both values are required and must be in the future. The page pre-fills one hour from now.
-- **Persistent**: the key never expires and is not consumed by use.
-
-Click **Generate Key**. For time-based and usage-based keys, the page later repeats the expiry in an alert above the scripts.
+A key with no limit checked installs devices until it is revoked. Click **Generate Key**. Once the scripts appear, an alert above them repeats the key's limits and revocation policies.
 
 ### Use Existing Key
 
-The key secret is stored as a hash, so the page cannot read a previous secret back for you. You have to supply it. Pick the key in **Select Key** and type the secret into **Key Secret**, then click **Use Key**. The dropdown shows each entry as `Friendly Name (KeyType) - Id`, or `Unnamed Key (KeyType) - Id` when no friendly name was set. The list contains the keys you created. With `installer-key.others.read`, or when authenticated as a server principal, it contains every non-expired key in the tenant.
+The key secret is stored as a hash, so the page cannot read a previous secret back for you. You have to supply it. Pick the key in **Select Key** and type the secret into **Key Secret**, then click **Use Key**. The dropdown shows each entry as `Friendly Name (limits) - Id`, where limits reads `no limits`, the install count, the expiration, or both, or `Unnamed Key` when no friendly name was set. The list contains the keys you created. With `installer-key.others.read`, or when authenticated as a server principal, it contains every key in the tenant.
 
 ### Save the secret
 
@@ -117,7 +111,7 @@ The bootstrap installer then asks your server for the current agent bundle and i
 
 ## Installer flags
 
-The `install` command accepts these options. Both aliases for a row are equivalent.
+The `install` command accepts these options. Both aliases for a row are equivalent. Registration needs both `-ks` and `-ki`. `-ks` alone installs without registering, and `-ki` alone fails.
 
 | Short | Long | Required | Meaning |
 |-------|------|----------|---------|
@@ -129,12 +123,17 @@ The `install` command accepts these options. Both aliases for a row are equivale
 | `-d` | `--device-id` | No | Device ID to assign. Omit it to reuse the saved device ID on the system or create a new random one. |
 | `-g` | `--device-tags` | No | Comma-separated tag GUIDs to assign to the device. Entries that are not GUIDs are dropped. |
 | `-c` | `--customer` | No | Customer GUID to assign the device to at install time. The customer must belong to the same tenant. |
+| (long only) | `--previous-brand-name` | No | Migration only. Brand name of the install being replaced. |
+| (long only) | `--previous-instance-id` | No | Migration only. Instance ID of the install being replaced. |
+| (long only) | `--previous-publisher` | No | Migration only. Publisher of the install being replaced. |
 
 The installer also provides `uninstall` and `repair-desktop`. Both accept only `-i` / `--instance-id`.
 
+Every `install` run returns an exit code that names its result, except the Windows hand-off, where the first process returns `0` and the copied installer reports the real result in the log. A deployment script can branch on the cause instead of scraping the log. See [Installer Exit Codes](/docs/user-guide/installer-exit-codes).
+
 ## Self-registration
 
-An agent that was never registered cannot install without a key. The page never shows scripts without a key secret, and an install run without `-ks` and `-ki` cannot register a new device, because the device-creation endpoint validates the key ID and secret before it creates anything.
+An agent that was never registered cannot register without a key. The software can still install, but no device record is created. The page never shows scripts without a key secret, and an install run without `-ks` and `-ki` cannot register a new device, because the device-creation endpoint validates the key ID and secret before it creates anything.
 
 A development-only server option changes the agent connection path rather than this page. With it turned on, the server accepts an agent that has no stored public key and lets it create its own device record instead of only updating an existing one. The agent then lands in the only tenant on the server, and that placement is refused on a server with more than one tenant. The option is meant for development and load testing, the server prints a warning at startup while it is on, and it is off by default. Never turn it on for a server that users can reach. It is listed in the [Configuration reference](/docs/configuration).
 
@@ -142,3 +141,4 @@ A development-only server option changes the agent connection path rather than t
 
 - **[Installation](/docs/installation)**: Complete installation guide
 - **[Installer Keys](/docs/user-guide/installer-keys)**: Manage installer access keys
+- **[Installer Exit Codes](/docs/user-guide/installer-exit-codes)**: Read the result of an install
