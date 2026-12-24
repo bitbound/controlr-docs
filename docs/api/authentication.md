@@ -105,14 +105,14 @@ There is no `controlr:tenant:id` claim, because server-scoped service accounts a
 
 ## 3. Logon Tokens
 
-Logon tokens grant browser access to a single device. The user route binds the token to an existing internal account. The external route creates a transient guest account for a user in an external system. They are single-use, since validation consumes the token, and they expire. Both V1 routes default to 15 minutes and accept `expirationMinutes` from 1 to 1440. A separate request field, `sessionExpirationMinutes` (5 to 1440, default 480), sets how long the browser session minted at redemption stays valid. That session is an absolute deadline counted from redemption, not refreshed by activity, so a long-lived technician session comes from raising `sessionExpirationMinutes`, not `expirationMinutes`.
+Logon tokens grant browser access to a single device. The user route binds the token to an existing internal account. The external route creates a transient guest account for a user in an external system. They are single-use, since validation consumes the token, and they expire. Both V1 routes default to 15 minutes and accept `expirationMinutes` from 1 to 1440. A separate request field, `sessionExpirationMinutes` (5 to 1440, default 480), sets how long the browser session minted at redemption stays valid. That session is an absolute deadline counted from redemption, not refreshed by activity, so a long-lived technician session comes from raising `sessionExpirationMinutes`, not `expirationMinutes`. The session is confined to the device access page. Account management pages and passkey creation refuse it, the main UI shows a notice in place of the shell, and the cookie is never rebuilt from the account record, so the token's grants stay the session's only authority.
 
 | Kind | Route | Creator | Use case |
 |---|---|---|---|
-| User | `POST /api/v1/logon-tokens/user` | Any principal holding the device logon-token permission | Open a browser session for an existing internal account that holds no permissions |
+| User | `POST /api/v1/logon-tokens/user` | The account's own user, or a holder of the device logon-token permission and `tenant.permissions.write` | Open a browser session for an existing internal account |
 | External | `POST /api/v1/logon-tokens/external` | Service account, or a user in the same tenant | Open a browser session for a user in an external system |
 
-The user route is for an internal account that holds no permissions. The account is only a sign-in identity, and the token's grants are the session's only authority. Do not use it to hand another person the permissions of an account that already has them.
+The user route names its target in `userId`. A caller may name their own account, or any account in the tenant when they hold `tenant.permissions.write`. Any other target is refused with `403`. The account is only a sign-in identity, and the token's grants are the session's only authority.
 
 **Create a logon token for an internal account:**
 

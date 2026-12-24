@@ -120,7 +120,7 @@ A logon token grants a browser a session for one device. The request must carry 
 https://your-server/device-access?logonToken=<token>&deviceId=<device-guid>
 ```
 
-The handler validates and consumes the token in the same call, so a logon token is single-use. It also requires the device ID to match the token's grant, and a token may be restricted to specific desktop sessions. On success the handler signs in the application cookie scheme for a fresh session window, measured from redemption and defaulting to 480 minutes, so the follow-up requests that a page makes are covered by the cookie rather than by replaying the token. That window is independent of the token's own expiry.
+The handler validates and consumes the token in the same call, so a logon token is single-use. It also requires the device ID to match the token's grant, and a token may be restricted to specific desktop sessions. On success the handler signs in the application cookie scheme for a fresh session window, measured from redemption and defaulting to 480 minutes, so the follow-up requests that a page makes are covered by the cookie rather than by replaying the token. That window is independent of the token's own expiry. The session is confined to the device access page. Account management pages and passkey creation refuse it, and the main UI shows a notice in place of the shell. The server never rebuilds the cookie from the account record, so the token's grants remain the session's only authority.
 
 ## External Authentication Providers
 

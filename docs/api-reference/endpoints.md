@@ -269,7 +269,7 @@ Accepting an invite is not part of V1. The anonymous accept route is on the depr
 
 | Method | Path | Required parameters | Permission |
 |---|---|---|---|
-| POST | `/api/v1/logon-tokens/user` | body, includes `DeviceId`, `TenantId`, `UserId` | `device.logon-token.create` on the device |
+| POST | `/api/v1/logon-tokens/user` | body, includes `DeviceId`, `TenantId`, `UserId` | `device.logon-token.create` on the device, plus `tenant.permissions.write` when `UserId` is not the caller |
 | POST | `/api/v1/logon-tokens/external` | body, includes `DeviceId`, `TenantId`, `UserCorrelationId` (required) | `device.logon-token.create` on the device |
 
 Both routes carry the tenant in the request body rather than the query string. The `external` route creates a transient user identity from a correlation id you supply, which suits an integration that has its own account system. Both accept optional `Permissions`, `AllowedDesktopSessionIds`, `SessionCorrelationId`, and `ExpirationMinutes`.
