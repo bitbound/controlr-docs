@@ -773,12 +773,15 @@ These groups exist only under `/api/v1/`. There is no `/api/...` controller for 
 - Server service accounts
 - Deployment options
 - The tenants list
+- Script folders
+- Script schedules
+- Scripts
 
 ---
 
 ## Agent endpoints (`/api/agent/*`)
 
-These are the HTTP calls a device agent makes. The device and bundle-metadata routes are anonymous and authenticate the agent with installer-key credentials. `/api/agent/deployment-options` instead requires an agent-signature request. Three controllers serve this surface, and the device and update controllers are each mounted under a legacy root for agents that predate the `/api/agent` prefix.
+These are the HTTP calls a device agent makes. The device and bundle-metadata routes are anonymous and authenticate the agent with installer-key credentials. `/api/agent/deployment-options` instead requires an agent-signature request. Five controllers serve this surface, and the device and update controllers are each mounted under a legacy root for agents that predate the `/api/agent` prefix.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
@@ -787,6 +790,8 @@ These are the HTTP calls a device agent makes. The device and bundle-metadata ro
 | GET | `/api/agent/updates/get-bundle-metadata/{runtime}` | Anonymous | Download metadata for the agent bundle. `runtime` is a runtime identifier such as `win-x64` |
 | GET | `/api/agent-update/get-bundle-metadata/{runtime}` | Anonymous | Legacy alias of the route above |
 | GET | `/api/agent/deployment-options` | Agent signature | Return the deployment values the server wants this device's install to use, currently the tenant's instance id. The device is resolved from the signature, so the answer is scoped to its own tenant |
+| GET | `/api/agent/script-dispatches` | Agent signature | Return the next script dispatch for the device |
+| POST | `/api/agent/script-results` | Agent signature | Submit the result of a dispatched script |
 
 Responses from the bundle-metadata route are cached for 600 seconds. Apart from these routes, an agent's traffic travels over the `AgentHub`.
 
@@ -794,19 +799,21 @@ Responses from the bundle-metadata route are cached for 600 seconds. Apart from 
 
 ## SignalR hubs
 
-Two hubs are mapped: `/hubs/agent` and `/hubs/viewer`.
+Three hubs are mapped: `/hubs/agent`, `/hubs/viewer`, and `/hubs/assist`.
 
 **Protocol.** The server registers both the MessagePack and JSON hub protocols. No ControlR client adds MessagePack, and JSON is the .NET client default, so real traffic negotiates JSON. MessagePack is offered, not used. The server registers the JSON protocol with case-insensitive property names. Contract DTOs carry `MessagePackObject` attributes, so the MessagePack path is wired on the DTO side, and a client that asks for it can work. Nothing in the shipped product asks for it.
 
 ### AgentHub (`/hubs/agent`)
 
-The hub class carries no `[Authorize]`, so the connection is anonymous. Device identity is carried by the update payload rather than by the connection. `UpdateDeviceSigned` is the only way a device reports state; the unsigned `UpdateDevice` method was removed from the hub contract. The signed route verifies the signature against the stored key, or against the key the payload presents when the device has none yet, and rejects a stale timestamp. A payload naming a device the server has never seen is rejected as an unknown device unless `AllowAgentsToSelfBootstrap` is enabled, and self-bootstrap only works on a single-tenant server.
+The hub class carries no `[Authorize]`, so the connection is anonymous. Device identity is carried by the update payload rather than by the connection. `AuthenticateAgent` and `SendDeviceHeartbeat` are the current ways a device reports state. `UpdateDeviceSigned` is obsolete and delegates to `AuthenticateAgent`. The signed route verifies the signature against the stored key, or against the key the payload presents when the device has none yet, and rejects a stale timestamp. A payload naming a device the server has never seen is rejected as an unknown device unless `AllowAgentsToSelfBootstrap` is enabled, and self-bootstrap only works on a single-tenant server.
 
 **Agent to server.** These are the methods the agent invokes. They are the `IAgentHub` surface, and it is the whole invokable surface of this hub.
 
 | Method | Parameters | Returns |
 |---|---|---|
-| `UpdateDeviceSigned` | `SignedDto<DeviceUpdateRequestDto>` | `HubResult<DeviceResponseDto>` |
+| `AuthenticateAgent` | `SignedDto<DeviceUpdateRequestDto>` | `HubResult<DeviceResponseDto>` |
+| `SendDeviceHeartbeat` | `DeviceUpdateRequestDto` | `HubResult` |
+| `UpdateDeviceSigned` | Obsolete, use `AuthenticateAgent` and `SendDeviceHeartbeat`. `SignedDto<DeviceUpdateRequestDto>` | `HubResult<DeviceResponseDto>` |
 | `SendChatResponse` | `ChatResponseHubDto` | `bool` |
 | `SendTerminalOutputToViewer` | `viewerConnectionId`, `TerminalOutputDto` | `void` |
 | `GetFileStreamFromViewer` | `FileUploadHubDto` | `ChannelReader<byte[]>` |
@@ -815,13 +822,14 @@ The hub class carries no `[Authorize]`, so the connection is anonymous. Device i
 | `SendFileContentStream` | `streamId`, `ChannelReader<byte[]>` | `HubResult` |
 | `SendSubdirectoriesStream` | `streamId`, `ChannelReader<FileSystemEntryDto[]>` | `void` |
 
-`UpdateDeviceSigned` is how a device reports state. The stream methods push chunked file, directory, and preview data toward the viewer that asked for it, keyed by the `streamId` the server issued.
+`AuthenticateAgent` and `SendDeviceHeartbeat` are how a device reports state. The stream methods push chunked file, directory, and preview data toward the viewer that asked for it, keyed by the `streamId` the server issued.
 
 **Server to agent.** These are `IAgentHubClient` methods. The server invokes them on the agent, so an agent implements them, and a viewer never calls them directly. A viewer's request reaches the agent through the `ViewerHub` method that relays it.
 
 | Method | Parameters |
 |---|---|
 | `CloseChatSession` | `sessionId`, `targetProcessId` |
+| `CancelPwsh` | `PwshCancelRequestDto` |
 | `CloseTerminalSession` | `terminalSessionId` |
 | `CreateDirectory` | `CreateDirectoryHubDto` |
 | `CreateRemoteControlSession` | `RemoteControlSessionRequestDto` |
@@ -832,6 +840,8 @@ The hub class carries no `[Authorize]`, so the connection is anonymous. Device i
 | `GetActiveDesktopSessions` | none |
 | `GetLogFiles` | none |
 | `GetPathSegments` | `GetPathSegmentsHubDto` |
+| `DispatchScript` | `ScriptDispatchRequestDto` |
+| `ExecutePwsh` | `PwshExecuteRequestDto` |
 | `GetPwshCompletions` | `PwshCompletionsRequestDto` |
 | `GetRootDrives` | `GetRootDrivesRequestDto` |
 | `InvokeCtrlAltDel` | `InvokeCtrlAltDelRequestDto` |
@@ -856,7 +866,7 @@ The hub class carries no `[Authorize]`, so the connection is anonymous. Device i
 
 The hub carries `[Authorize]`, so a viewer needs an authenticated session. Beyond that, an operation authorizes the caller against the specific device permission it needs, through one shared check. Terminal input needs `device.terminal.use`, a remote-control or VNC request needs `device.remote-control.connect` or `device.vnc-relay.connect`, a refresh needs `device.read`, and so on. A refused check comes back as a `HubResult` failure whose reason is "Forbidden." Holding the connection does not grant access to a device.
 
-**Viewer to server.** This is the `IViewerHub` surface, 46 methods. Most of it was doubled during 2026-09 (v0.28.x). The positional-argument form became `[Obsolete]` in favor of a DTO-based `*2` method, and the device id moved inside the DTO. 22 methods carry the obsolete marker. Call the current form. The obsolete form is still invokable, and several of them return a bare value where the replacement wraps the answer in `HubResult`, so a null or empty answer is ambiguous on the old form and explicit on the new one.
+**Viewer to server.** This is the `IViewerHub` surface, 47 methods. Most of it was doubled during 2026-09 (v0.28.x). The positional-argument form became `[Obsolete]` in favor of a DTO-based `*2` method, and the device id moved inside the DTO. 22 methods carry the obsolete marker. Call the current form. The obsolete form is still invokable, and several of them return a bare value where the replacement wraps the answer in `HubResult`, so a null or empty answer is ambiguous on the old form and explicit on the new one.
 
 | Method | Status | Parameters |
 |---|---|---|
@@ -884,7 +894,8 @@ The hub carries `[Authorize]`, so a viewer needs an authenticated session. Beyon
 | `RequestRemoteControlSession2` | Obsolete, use `RequestRemoteControlSession3` | `RemoteControlSessionRequestDto` |
 | `RequestRemoteControlSession3` | current | `RemoteControlSessionRequestDto` |
 | `RequestVncSession` | Obsolete, use `RequestVncSession2` | `deviceId`, `VncSessionRequestDto` |
-| `RequestVncSession2` | current | `VncSessionRequestDto` |
+| `RequestVncSession2` | Obsolete, use `RequestVncSession3` | `VncSessionRequestDto` |
+| `RequestVncSession3` | current | `StartVncSessionRequestDto` |
 | `SendAgentUpdateTrigger` | Obsolete, use `SendAgentUpdateTrigger2` | `deviceId` |
 | `SendAgentUpdateTrigger2` | current | `SendAgentUpdateTriggerRequestDto` |
 | `SendChatMessage` | Obsolete, use `SendChatMessage2` | `deviceId`, `ChatMessageHubDto` |
@@ -921,13 +932,17 @@ Subscribing to heartbeats is capped at 100 device ids per call.
 
 ---
 
+### AssistHub (`/hubs/assist`)
+
+Assist sessions are owned by a tenantless session that the first technician joins with their own tenant claim. The `IAssistHub` surface has six methods: `CancelAssistConsent`, `CreateAssistSession`, `EndAssistSession`, `JoinAssistSession`, `RemoveAssistViewer`, and `RespondToAssistConsent`. The `IAssistHubClient` surface has seven methods.
+
 ## Route inventory
 
 | Surface | Routes | Notes |
 |---|---|---|
-| V1 (`/api/v1/*`) | 131 | 31 groups |
+| V1 (`/api/v1/*`) | 156 | 34 groups |
 | Internal (`/api/*`) | 79 | 22 controllers, 71 marked deprecated |
-| Agent (`/api/agent/*`, plus two legacy aliases) | 5 | 3 controllers; the device and update controllers are each mounted twice |
+| Agent (`/api/agent/*`, plus two legacy aliases) | 5 | 5 controllers; the device and update controllers are each mounted twice |
 | Identity API under `/api/auth` | 10 | Framework-provided, mapped only when `EnableInteractiveBearerLogin` is set |
 
 Every HTTP route the server exposes is listed above, and the hub method lists are complete. A hub method not named on this page is not invokable.

@@ -41,11 +41,11 @@ The grid shows these columns:
 |--------|-------------|
 | **Key Id** | Unique GUID for the key |
 | **Friendly Name** | Optional name assigned at creation or by rename |
-| **Created By** | Display name of the user who created the key |
+| **Created By** | User name of the user who created the key |
 | **Status** | Active, Expired, Exhausted, Revoked, or Auto-Uninstalls. Revoked statuses carry the revocation reason |
 | **Policy** | Chips for the key's revocation policies: B, U, and R. The legend above the grid explains each letter |
 | **Allowed Uses** | Install limit, for limited keys |
-| **Times Used** | Number of recorded installs, within the retention window |
+| **Times Used** | Lifetime count of installs claimed by the key. Re-enrollments add usage rows without adding to this count |
 | **Expiration** | Expiration timestamp, where the key has one |
 | **Created** | When the key was created |
 
@@ -88,7 +88,7 @@ Open the row's Actions menu and choose **Show Usages**. Each installation that u
 - **Timestamp**
 - **Remote IP**
 
-The dialog searches those fields and pages through the history. Usage history is visible only to the user who created the key, or to holders of `installer-key.others.read`.
+The dialog pages through history, 50 rows per page. It has no search control. Usage history is visible only to the user who created the key, or to holders of `installer-key.others.read`.
 
 ## Deleting a Key
 
@@ -120,7 +120,7 @@ A refused install exits with a code that names which limit closed, rather than a
 
 A development-only server option does not make keys optional at install time. The device registration endpoint the installer calls always requires a valid key, whatever that option is set to.
 
-The option affects only the agent connection path. When enabled, an agent the server does not know can create its own device record when it connects, without presenting any key. When the agent supplies no tenant, this fallback works only on servers with exactly one tenant, and the device lands in that tenant. On multi-tenant servers the agent's configured tenant id must name an existing tenant. With the option disabled, connections from unknown devices are rejected. The option is listed in the [Configuration reference](/docs/configuration).
+The option affects only the agent connection path. When enabled, an agent the server does not know can create its own device record when it connects, without presenting any key. When the agent supplies no tenant, this fallback works only on servers with exactly one tenant, and the device lands in that tenant. The server ignores any tenant supplied by the agent, assigns the sole tenant, and refuses self-bootstrap on a multi-tenant server. The option is `DeveloperOptions:AllowAgentsToSelfBootstrap`. With the option disabled, connections from unknown devices are rejected. The option is listed in the [Configuration reference](/docs/configuration).
 
 ## Key History Retention
 

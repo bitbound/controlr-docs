@@ -10,8 +10,8 @@ The agent installer process returns an exit code that names the reason an instal
 Read the code from your shell after the installer exits.
 
 ```powershell
-Start-Process -FilePath "$env:TEMP/ControlR.Agent.Installer.exe" -ArgumentList "install -s https://controlr.example.com -t <tenant-guid> -ks <key-secret> -ki <key-guid>" -Verb RunAs -Wait
-$LASTEXITCODE
+$proc = Start-Process -FilePath "$env:TEMP/ControlR.Agent.Installer.exe" -ArgumentList "install -s https://controlr.example.com -t <tenant-guid> -ks <key-secret> -ki <key-guid>" -Verb RunAs -Wait -PassThru
+$proc.ExitCode
 ```
 
 ```bash

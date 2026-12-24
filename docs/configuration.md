@@ -37,7 +37,7 @@ The secrets provider is registered after both environment-variable providers. A 
 
 ## PostgreSQL Configuration
 
-The server reads these root-level config keys: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, and optionally `POSTGRES_USE_ENTRA_ID`. The prefixed and unprefixed environment variable forms both work, so a Docker host can set `ControlR_POSTGRES_USER` while an `appsettings.json` file puts the key directly under `POSTGRES_USER`. The prefixed form wins if both are set.
+The server reads these root-level config keys: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, and optionally `POSTGRES_USE_ENTRA_ID` and `POSTGRES_ENTRA_SCOPE`. The prefixed and unprefixed environment variable forms both work, so a Docker host can set `ControlR_POSTGRES_USER` while an `appsettings.json` file puts the key directly under `POSTGRES_USER`. The prefixed form wins if both are set.
 
 The shipped `appsettings.json` supplies the defaults below. Startup throws when `POSTGRES_USER` or `POSTGRES_HOST` is blank, and throws when `POSTGRES_PASSWORD` is blank while Entra ID authentication is off.
 
@@ -49,6 +49,7 @@ The shipped `appsettings.json` supplies the defaults below. Startup throws when 
 | `POSTGRES_DB` | No | `controlr` | Database name. Blank also resolves to `controlr` |
 | `POSTGRES_PORT` | No | `5432` | PostgreSQL port. A non-numeric value falls back to `5432`. A URI in `POSTGRES_HOST` overrides it |
 | `POSTGRES_USE_ENTRA_ID` | No | `false` | Set to `true` to authenticate to Azure Database for PostgreSQL with Entra ID instead of a password. Requires the `DefaultAzureCredential` chain |
+| `POSTGRES_ENTRA_SCOPE` | No | `https://ossrdbms-aad.database.windows.net/.default` | Entra ID scope used when `POSTGRES_USE_ENTRA_ID` is `true` |
 
 ## AppOptions
 
@@ -115,7 +116,7 @@ To verify an SMTP configuration, a server administrator can use the **Test Email
 
 ### Outbound links and the public origin
 
-Three families of links are built from `PublicBaseUrl`, never from the arriving request: the links in account emails (password reset, email confirmation, email change), the device access URL returned by the logon-token endpoint, and tenant invitation links. A request can carry a forged `Host` or `X-Forwarded-Host`, and a link built from that would deliver a genuine credential to a host the caller picked.
+Four families of links are built from `PublicBaseUrl`, never from the arriving request: the links in account emails (password reset, email confirmation, email change), the device access URL returned by the logon-token endpoint, tenant invitation links, and VNC and remote-control relay sessions. A request can carry a forged `Host` or `X-Forwarded-Host`, and a link built from that would deliver a genuine credential to a host the caller picked.
 
 There is no request-origin fallback. When `PublicBaseUrl` is unset or unusable, nothing is sent or created halfway:
 
@@ -124,7 +125,7 @@ There is no request-origin fallback. When `PublicBaseUrl` is unset or unusable, 
 - A logon-token request returns `503` and reads `This server has no public URL configured, so it cannot build the device access URL. Set AppOptions:PublicBaseUrl to this server's public URL.` The token is not minted, so no session exists that nobody can open.
 - A tenant invite is refused the same way, and it is refused before the account behind the invitation is created.
 
-The server prints a warning at startup naming all three. Set `PublicBaseUrl` to get clickable links, working password resets, device access links, and invitations. A configured value that is not an absolute `http` or `https` URL is rejected, logged, and treated as unset. Pinning `AllowedHosts` does not enable these links; only `PublicBaseUrl` does.
+The server prints a warning at startup naming all four. Set `PublicBaseUrl` to get clickable links, working password resets, device access links, and invitations. A configured value that is not an absolute `http` or `https` URL is rejected, logged, and treated as unset. Pinning `AllowedHosts` does not enable these links; only `PublicBaseUrl` does.
 
 ### File transfer size
 
@@ -159,7 +160,7 @@ Set `AppOptions:DisableLocalAuth` to `true` to turn off password and passkey sig
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
-| `AllowedHosts` | string[] | `*` | Semicolon-separated hostnames the server answers to, without port numbers. A request whose `Host` is not in the list is rejected with `400 Bad Request` before it reaches the app. `*` accepts any host. Prefix form: `ControlR_AllowedHosts` |
+| `AllowedHosts` | string | `*` | Semicolon-separated hostnames the server answers to, without port numbers. A request whose `Host` is not in the list is rejected with `400 Bad Request` before it reaches the app. `*` accepts any host. Prefix form: `ControlR_AllowedHosts` |
 
 Pinning the list rejects a request carrying a forged `Host` with `400 Bad Request` instead of serving it. It does not affect outbound links, which are built only from `PublicBaseUrl` (see Outbound links and the public origin above).
 
@@ -318,7 +319,7 @@ These settings are stored in the database (not via environment variables) and ma
 | `instance-id` | string | Instance identifier string for multi-server agent installations |
 | `notify-user-on-session-start` | bool | Whether to notify the remote user when a session starts |
 
-Settings are validated: name must match `[a-zA-Z0-9-]`, value must match `[a-zA-Z0-9-_. ]`, max length 100 each. The `instance-id` value has extra rules on top of the pattern. It may not be `default`, `.`, or `..`, and it may not contain path separators.
+Only `instance-id` is validated. It may not be `default`, `.`, or `..`, and it may not contain path separators or characters outside letters, digits, dot, underscore, and hyphen.
 
 ## Agent Configuration
 

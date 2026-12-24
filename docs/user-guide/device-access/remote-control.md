@@ -5,7 +5,7 @@ title: Remote Control
 
 ## Overview
 
-Remote Control streams and controls the screen of a remote desktop session from the browser. Screen frames and screen region updates travel over a WebSocket relay hosted by the ControlR server, and remote control commands and events travel the SignalR connection. The browser holds one end of that relay and the desktop client running in the target session holds the other. The agent does not carry the screen data. It checks the on-device permission, then hands the relay address to the desktop client over the agent's local IPC channel, and the desktop client opens its own connection. The desktop client performs the actual capture and input simulation. The device needs a logged-in graphical session for a desktop client to attach to.
+Remote Control streams and controls the screen of a remote desktop session from the browser. Screen frames, remote control commands, and events travel over a WebSocket relay hosted by the ControlR server. SignalR handles session setup and control actions outside the stream. The browser holds one end of that relay and the desktop client running in the target session holds the other. The agent does not carry the screen data. It checks the on-device permission, then hands the relay address to the desktop client over the agent's local IPC channel, and the desktop client opens its own connection. The desktop client performs the actual capture and input simulation. The device needs a logged-in graphical session for a desktop client to attach to.
 
 Access requires the `device.remote-control.connect` permission. It gates the menu entry, the session list, and starting a session.
 
@@ -146,7 +146,7 @@ The **Ctrl+Alt+Del** button sits under "Security" in the **Input** popover. It r
 | Permission code | Gates |
 |-----------------|-------|
 | `device.remote-control.connect` | Menu entry, session list, and session start |
-| `device.remote-control.interact` | The mouse, keyboard, wheel, and typed-text controls in the **Input** popover |
+| `device.remote-control.interact` (reported by the server, but the browser UI does not hide input controls for it today) | The mouse, keyboard, wheel, and typed-text controls in the **Input** popover |
 | `device.desktop-preview.read` | The **Preview** button on session cards |
 | `device.remote-control.block-input` | The **Block User Input** toggle (Windows only) |
 | `device.remote-control.privacy-screen` | The **Privacy Screen** switch in the **View** popover (Windows only) |

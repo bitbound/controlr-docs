@@ -15,7 +15,7 @@ The whole form is stored on the slot and reused by every build. A build reads th
 
 ### Brand Name
 
-Required. At most 120 characters. It must start with a letter and may contain letters, digits, spaces, underscores, hyphens, and periods. The form and the server both check the character rule. Neither one enforces the 120-character limit, and stored brand names are capped at 120 characters.
+Required. At most 120 characters. It must start with a letter and may contain letters, digits, spaces, underscores, hyphens, and periods. The form and the server both check the character rule. Neither one enforces the 120-character limit. The database column holds at most 120 characters, and an overlong save is rejected by the database instead of being truncated.
 
 The brand name is the heart of the customization. The build pipeline also derives a machine identifier from it by replacing every non-alphanumeric character with an underscore. That derived key ends up in assembly prefixes, installer file names, and package names, so two brand names that differ only in punctuation collide.
 
@@ -61,7 +61,7 @@ Optional, and off by default. A single checkbox labeled **Hide sponsorship info*
 
 ### Theme Colors
 
-Fourteen color fields, seven under **Dark theme colors** and seven under **Light theme colors**: Primary, Secondary, Tertiary, Info, Success, Warning, and Error. All fourteen are required on every save, both in the form and on the server. Accepted format is `#RRGGBB` or `#RRGGBBAA`, and stored values are uppercased. Empty color fields are rejected with "Color is required." The form opens with the standard ControlR palette already filled in, so you only need to touch the colors you actually want to change. Each field has a swatch that opens a picker, and you can type the hex value directly.
+Fourteen color fields, seven under **Dark theme colors** and seven under **Light theme colors**: Primary, Secondary, Tertiary, Info, Success, Warning, and Error. All fourteen are required on every save, both in the form and on the server. The portal accepts `#RRGGBB` or `#RRGGBBAA` and stores values uppercased. A current build accepts only six-digit `#RRGGBB` values, so eight-digit values fail the build. Empty color fields are rejected with "Color is required." The form opens with the standard ControlR palette already filled in, so you only need to touch the colors you actually want to change. Each field has a swatch that opens a picker, and you can type the hex value directly.
 
 ### Custom CSS
 

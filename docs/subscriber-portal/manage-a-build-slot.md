@@ -5,7 +5,7 @@ title: Manage A Build Slot
 
 ## Open A Slot
 
-From the dashboard, each slot your entitlement grants appears as a card. Select **Configure slot** to open a slot you can edit. If you have read-only access to a slot, the button reads **View slot** and saving is disabled. The button label follows your access on that slot.
+From the dashboard, each slot your entitlement grants appears as a card. A configured editable slot shows **Open slot**. An unconfigured editable slot shows **Configure slot**. Read-only slots show **View slot**, and saving is disabled. The button label follows your access on that slot.
 
 The slot page has two tabs. The **Build** tab holds the builds panel. The **Configure** tab holds the configuration form and the private-assets panel. The portal treats a slot as configured once its brand name is saved: such a slot opens on **Build**. A slot without a brand name opens on **Configure**, and its **Build** tab stays disabled until it has one.
 
@@ -78,9 +78,9 @@ Below the current build, the **Recent build history** list shows past builds new
 
 A successful build adds a delivery card to the builds panel, beside the build status. The card's heading follows the slot's [Delivery format](/docs/subscriber-portal/slot-configuration#delivery-format).
 
-A **Docker image** slot shows an **Image delivery** card with the produced image reference and a pull command. Select **Copy pull command** to copy the command you use to pull the image from the private registry. The command is masked until you reveal it.
+A **Docker image** slot shows an **Image pull command** card with the produced image reference and a pull command. Select **Copy pull command** to copy the command you use to pull the image from the private registry. The command is masked until you reveal it.
 
-A **ZIP download** slot shows a **ZIP delivery** card naming the built server version and its runtime, with a **Download server** button. The button reads **Preparing...** while the link is created, and the card notes that each download link is valid for a few minutes. Before a build succeeds, the card says an archive becomes available once it does.
+A **ZIP download** slot shows a **ZIP download** card naming the built server version and its runtime, with a **Download server** button. The button reads **Preparing...** while the link is created, and the card notes that each download link is valid for a few minutes. Before a build succeeds, the card says an archive becomes available once it does.
 
 Both cards depend on the slot's **Credentials** permission. Without it, the ZIP card says the built server is available to accounts that can view the slot's credentials, and there is no pull command to copy. See [Getting Your Image](/docs/subscriber-portal/getting-your-image) for the full pull command, where the credential comes from, and how long a copied command keeps working. See [Organization Access](/docs/subscriber-portal/organization-access) for how that access is granted in an organization.
 

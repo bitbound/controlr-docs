@@ -51,7 +51,7 @@ Invited users are different again. An invitation places the user in the inviter'
 
 Only three paths create a tenant:
 
-1. **Self-registration or a first external-provider sign-in.** Each creates its own tenant.
+1. **Self-registration.** Creates its own tenant. The first external-provider sign-in on an empty instance creates a tenant. Later external sign-ins join the single existing tenant, and the server refuses when more than one tenant exists.
 2. **The bootstrap admin account** created from the `Bootstrap` configuration section.
 3. **A server administrator** calling `POST /api/v1/tenants`, which requires the `server.tenants.write` permission.
 

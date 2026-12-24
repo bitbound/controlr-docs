@@ -15,15 +15,15 @@ When an exporter is enabled, the same signals flow to whichever destination you 
 
 | Signal | What is instrumented |
 |---|---|
-| **Traces** | Inbound ASP.NET Core HTTP requests (paths under `/health` are excluded), outbound HTTP client calls, and one application activity named `remote_access_session`, reported by the activity source `ControlR.Web.Server`. The viewer hub starts it when a Device Access session begins. There is no general SignalR, Entity Framework, or background-service tracing |
+| **Traces** | Inbound ASP.NET Core HTTP requests (paths under `/health` are excluded), outbound HTTP client calls, and a parent application activity named `remote_access_session` with child spans for selected hub methods and client-reported viewer activities, reported by the activity source `ControlR.Web.Server`. The viewer hub starts the parent activity when a Device Access session begins. There is no general SignalR, Entity Framework, or background-service tracing |
 | **Metrics** | ASP.NET Core request metrics, HTTP client metrics, and .NET runtime metrics (process, GC, thread pool, CPU, memory) |
 | **Logs** | Anything written through `Microsoft.Extensions.Logging`, which includes application code and framework logs, including logs from background services |
 
-The OpenTelemetry resource carries `service.name` of `controlr` for the server and `controlr-agent` for the agent, with service namespace `controlr`. The agent also sets a `host.id` attribute to its device id.
+The OpenTelemetry resource carries `service.name` of `controlr` for the server and `controlr-agent` for the agent, with service namespace `controlr`. The agent also sets a `host.id` attribute to its device id when a device id is configured.
 
 ## Choosing a destination
 
-Two switches, read independently. Set either, both, or neither.
+Two settings, checked independently. Set one, both, or neither.
 
 - An **OTLP endpoint**. The value must be an absolute URI. When present, an OTLP **gRPC** exporter is registered. Only gRPC is wired up. The code does not add an OTLP HTTP exporter.
 - An **Azure Monitor connection string**. When present, the Azure Monitor OpenTelemetry exporter is registered.
@@ -114,7 +114,7 @@ The agent uses the same keys without the prefix: `OTEL_EXPORTER_OTLP_ENDPOINT`, 
 
 ## In-App View
 
-The **Server Stats** page (`/server-stats`) shows counts on the server itself: total tenants, total and online agents, and total and online users. A refresh button reloads them. The page is gated on `server.telemetry.read` and reads `GET /api/v1/server-stats`. It reports what the server knows, so it works whether or not an exporter is configured.
+The **Server Stats** page (`/server-stats`) shows counts on the server itself: total tenants, total and online agents, and total and online users. A refresh button reloads them. The page is gated on `server.telemetry.read` and reads the internal `GET /api/server-stats` endpoint. It reports what the server knows, so it works whether or not an exporter is configured.
 
 ## Data Privacy
 

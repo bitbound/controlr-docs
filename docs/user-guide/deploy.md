@@ -111,7 +111,7 @@ The bootstrap installer then asks your server for the current agent bundle and i
 
 ## Installer flags
 
-The `install` command accepts these options. Both aliases for a row are equivalent.
+The `install` command accepts these options. Both aliases for a row are equivalent. Registration needs both `-ks` and `-ki`. `-ks` alone installs without registering, and `-ki` alone fails.
 
 | Short | Long | Required | Meaning |
 |-------|------|----------|---------|
@@ -123,14 +123,17 @@ The `install` command accepts these options. Both aliases for a row are equivale
 | `-d` | `--device-id` | No | Device ID to assign. Omit it to reuse the saved device ID on the system or create a new random one. |
 | `-g` | `--device-tags` | No | Comma-separated tag GUIDs to assign to the device. Entries that are not GUIDs are dropped. |
 | `-c` | `--customer` | No | Customer GUID to assign the device to at install time. The customer must belong to the same tenant. |
+| (long only) | `--previous-brand-name` | No | Migration only. Brand name of the install being replaced. |
+| (long only) | `--previous-instance-id` | No | Migration only. Instance ID of the install being replaced. |
+| (long only) | `--previous-publisher` | No | Migration only. Publisher of the install being replaced. |
 
 The installer also provides `uninstall` and `repair-desktop`. Both accept only `-i` / `--instance-id`.
 
-Every `install` run returns an exit code that names its result, so a deployment script can branch on the cause instead of scraping the log. See [Installer Exit Codes](/docs/user-guide/installer-exit-codes).
+Every `install` run returns an exit code that names its result, except the Windows hand-off, where the first process returns `0` and the copied installer reports the real result in the log. A deployment script can branch on the cause instead of scraping the log. See [Installer Exit Codes](/docs/user-guide/installer-exit-codes).
 
 ## Self-registration
 
-An agent that was never registered cannot install without a key. The page never shows scripts without a key secret, and an install run without `-ks` and `-ki` cannot register a new device, because the device-creation endpoint validates the key ID and secret before it creates anything.
+An agent that was never registered cannot register without a key. The software can still install, but no device record is created. The page never shows scripts without a key secret, and an install run without `-ks` and `-ki` cannot register a new device, because the device-creation endpoint validates the key ID and secret before it creates anything.
 
 A development-only server option changes the agent connection path rather than this page. With it turned on, the server accepts an agent that has no stored public key and lets it create its own device record instead of only updating an existing one. The agent then lands in the only tenant on the server, and that placement is refused on a server with more than one tenant. The option is meant for development and load testing, the server prints a warning at startup while it is on, and it is off by default. Never turn it on for a server that users can reach. It is listed in the [Configuration reference](/docs/configuration).
 

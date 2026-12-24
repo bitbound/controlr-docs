@@ -5,7 +5,7 @@ title: Authentication Guide
 
 ## Overview
 
-ControlR authenticates every request through one dynamic authentication policy scheme, which inspects the request and picks a handler per request. Five authentication schemes are supported:
+ControlR authenticates interactive and machine-to-machine API requests through one dynamic authentication policy scheme, which inspects the request and picks a handler per request. Five authentication schemes are supported:
 
 1. **Cookie**: the default for the web UI (Blazor Web App).
 2. **Logon Token**: single-use, single-device URLs for granting ad-hoc browser sessions.
@@ -46,9 +46,11 @@ This is the default. Users land on the login page, submit credentials, and recei
 4. Alternatively, choose **Sign in with a passkey** to skip the password, or use a configured external provider.
 5. An authentication cookie is set for the session.
 
+Passwords need at least 8 characters, including an uppercase letter, a lowercase letter, and a digit. A special character is not required. The credential-change endpoint caps a new password at 100 characters.
+
 A browser sign-in stays valid for 12 hours by default, counted from the moment of sign-in and not extended by activity (`ControlR_AppOptions__SignInSessionExpirationHours`). At expiry the browser passes the sign-in checks again, so an account an identity provider removes stops working within that window instead of staying signed in. "Remember me" and `PersistPasskeyLogin` decide whether a session survives closing the browser, not how long it lives.
 
-**Logout:** use the logout button in the UI, or `POST /api/auth/logout`. With single sign-on configured, logout also ends your session with the identity provider, unless `Oidc:EnableRpInitiatedLogout` is `false`.
+**Logout:** use the logout button in the UI, or `POST /api/auth/logout`. The UI logout path ends your session with the identity provider when single sign-on is configured, unless `Oidc:EnableRpInitiatedLogout` is `false`. The API logout only clears the local cookie.
 
 ## 2. Bearer Token Authentication (Interactive Login)
 
@@ -82,7 +84,7 @@ The request body accepts `email`, `password`, and optionally `twoFactorCode` or 
 
 When `requiresTwoFactor` is `true`, `tokens` is absent. Resend the request with `twoFactorCode` or `twoFactorRecoveryCode`.
 
-When `requiresPasswordChange` is `true`, `tokens` is also absent. The account's password must be changed before it can obtain a token. Call `POST /api/auth/change-password-with-credentials` with `email`, `currentPassword`, `newPassword`, and `twoFactorCode` if the account has 2FA. Until the change succeeds, middleware rejects every other authenticated API path with `403`.
+When `requiresPasswordChange` is `true`, `tokens` is also absent. The account's password must be changed before it can obtain a token. Call `POST /api/auth/change-password-with-credentials` with `email`, `currentPassword`, `newPassword`, and `twoFactorCode` if the account has 2FA. Until the change succeeds, other `/api` paths return `403`, while the allowlisted authentication paths still work. The web UI is redirected to the password-change page instead of being forbidden.
 
 ### Stock Identity endpoints
 

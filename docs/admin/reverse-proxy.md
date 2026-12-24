@@ -9,12 +9,12 @@ The examples below proxy to port 5120 on the proxy host, which is the host port 
 
 ## Do Not Point The Internet At Kestrel
 
-ControlR does not support running with Kestrel exposed to the internet. Put a reverse proxy at the public edge and keep the ControlR server behind it.
+The shipped deployment serves plain HTTP only and provides no certificate provisioning. Put a reverse proxy at the public edge and keep the ControlR server behind it. A reverse proxy is the supported deployment.
 
 Kestrel is the web server that ships inside ControlR. It is designed to receive traffic from a proxy on a private network. It is not designed to be the thing the internet connects to.
 
 - **Nothing encrypts the connection.** The server starts Kestrel on plain HTTP and ships no HTTPS port, so ControlR never obtains or renews a certificate. Exposed directly, your sign-in form, your session cookies, and your remote-control screen data all cross the network in clear text. Remote-control frames are not encrypted a second time end to end, so that hop carries them in the open. TLS has to be terminated by something in front of the server.
-- **The edge has no protection in front of it.** The server rate limits three authentication endpoints and nothing else. It has no IP blocklist, no connection throttling, and no request filtering. In production it also turns on HTTPS redirection and HSTS while having no HTTPS port to redirect to. The app is written on the assumption that TLS was already dealt with before the request arrived.
+- **The edge has no protection in front of it.** The server rate limits the three anonymous authentication endpoints. It also has other rate limiters for script results and assist sessions. It has no IP blocklist and no general connection throttling. When the environment is not Development, it also turns on HTTPS redirection and HSTS while having no HTTPS port to redirect to. The app is written on the assumption that TLS was already dealt with before the request arrived.
 
 Configuring a certificate on Kestrel yourself does not change this. The proxy arrangement is the supported deployment.
 
@@ -30,7 +30,7 @@ The server consumes two forwarded headers: `X-Forwarded-For` and `X-Forwarded-Pr
 
 `X-Real-IP` is not one of the headers the server reads. The nginx example below sends it because that is the common convention, and ControlR ignores it.
 
-The trust list starts from ASP.NET Core's own defaults, which already cover loopback (`127.0.0.0/8` and `::1`). A proxy running on the same host as the server process is trusted with no configuration. `appsettings.json` ships `KnownProxies`, `KnownNetworks`, and `DockerGatewayIp` empty. The shipped `docker-compose.yml` sets `ControlR_AppOptions__DockerGatewayIp` to the compose network's gateway, which is needed because a published container sees a same-host proxy arriving from the Docker bridge address rather than from loopback. Anything else, including a proxy on another host or a proxy container on a different Docker network, has to be added yourself with the options below.
+The trust list starts from ASP.NET Core's own defaults, which already cover loopback (`127.0.0.0/8` and `::1`). A proxy running on the same host as the server process is trusted with no configuration when it connects over loopback. `appsettings.json` ships `KnownProxies`, `KnownNetworks`, and `DockerGatewayIp` empty. The shipped `docker-compose.yml` sets `ControlR_AppOptions__DockerGatewayIp` to the compose network's gateway, which is needed because a published container sees a same-host proxy arriving from the Docker bridge address rather than from loopback. Anything else, including a proxy on another host or a proxy container on a different Docker network, has to be added yourself with the options below.
 
 ## Nginx Configuration
 
@@ -135,7 +135,7 @@ Nothing rejects the connection. Agents and viewers authenticate with tokens, not
 - **Anonymous-auth rate limiting**: `/api/auth/interactive-login`, `/api/auth/complete-password-reset`, and `/api/auth/change-password-with-credentials` are limited to 20 requests per minute, partitioned by client address and endpoint. Behind an untrusted proxy all of your users land in the proxy's buckets, so ordinary sign-ins start failing with HTTP 429.
 - **Email links**: links in account emails are built from `AppOptions:PublicBaseUrl`, never from request headers. Without a usable `PublicBaseUrl` no account-email link is produced and a password-reset request fails outright. Pinning `AllowedHosts` does not change this. See [Configuration](/docs/configuration).
 - **Audit trails**: audit logs, installer-key usage records, and streaming-session log entries record the connecting address. They show the proxy's address instead of the real client.
-- **HTTPS redirects**: in production the server uses HTTPS redirection and HSTS, and it takes the incoming scheme from `X-Forwarded-Proto`. Ignoring that header leaves the app believing it is serving plain HTTP, and redirect behavior breaks in whichever direction your proxy is wired.
+- **HTTPS redirects**: when the environment is not Development, the server uses HTTPS redirection and HSTS, and it takes the incoming scheme from `X-Forwarded-Proto`. Ignoring that header leaves the app believing it is serving plain HTTP, and redirect behavior breaks in whichever direction your proxy is wired.
 
 The shipped `docker-compose.yml` publishes no HTTPS port and sets only `ASPNETCORE_HTTP_PORTS=8080`. Inside that container the redirect middleware has no HTTPS port to aim at, so it logs `Failed to determine the https port for redirect` and passes requests through. The proxy owns the HTTP-to-HTTPS redirect.
 

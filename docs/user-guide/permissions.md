@@ -7,7 +7,7 @@ title: Permissions
 
 The Permissions page (`/permissions`) manages fine-grained, scope-based permission assignments. Each assignment grants or denies one permission to one principal at one scope. See the [Permission System](/docs/permission-system) for the full model.
 
-Opening the page needs `tenant.permissions.read`. Creating, editing, or deleting assignments needs `tenant.permissions.write`. A row with the `Deny` effect additionally needs `tenant.permissions.deny`. For a row at `Server` scope, the write check is `server.permissions.write` instead of the tenant one. Assigning permissions to a server service account also needs `server.permissions.write`, whatever scope the row itself uses.
+Opening the page needs `tenant.permissions.read`. Creating, editing, or deleting assignments needs `tenant.permissions.write`. A row with the `Deny` effect additionally needs `tenant.permissions.deny`. Every write endpoint first requires `tenant.permissions.write`. The manager additionally requires `server.permissions.write` for a `Server`-scope row and when the target is a server service account. A `Deny` row also requires `tenant.permissions.deny` at any scope. Assigning permissions to a server service account also needs `server.permissions.write`, whatever scope the row itself uses.
 
 ## How It Works
 

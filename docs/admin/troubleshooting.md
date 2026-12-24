@@ -7,19 +7,9 @@ title: Troubleshooting
 
 ### Raise the Agent's Log Level
 
-The agent writes its logs through Serilog, and the minimum level comes from the `Serilog:MinimumLevel` section of its configuration. The `Logging:LogLevel` keys that drive the server's logging do nothing on the agent, because Serilog replaces the built-in logging stack in that component.
+There is currently no supported way to raise the agent log level. The agent builds its logger once at startup and does not read Serilog configuration from the environment or a settings file. The `Logging:LogLevel` keys that drive the server's logging do nothing on the agent.
 
-Set the level one of two ways.
-
-The first is the `Serilog__MinimumLevel__Default` environment variable on the agent service process.
-
-| Platform | How to set it |
-|----------|---------------|
-| Linux | `sudo systemctl edit controlr.agent.service`, add `[Service]` and `Environment="Serilog__MinimumLevel__Default=Debug"`, then `sudo systemctl restart controlr.agent.service`. For a multi-instance install the unit is `controlr.agent-{instance-id}.service` |
-| macOS | Add an `EnvironmentVariables` dictionary carrying `Serilog__MinimumLevel__Default` set to `Debug` in `/Library/LaunchDaemons/app.controlr.agent.plist`, then `sudo launchctl kickstart -k system/app.controlr.agent`. Multi-instance plists and labels carry the instance id |
-| Windows | Add `Serilog__MinimumLevel__Default=Debug` to the `Environment` multi-string value under `HKLM\SYSTEM\CurrentControlSet\Services\ControlR.Agent`, then restart the service. A multi-instance service is named `ControlR.Agent ({instance-id})`. This is the same mechanism the agent installer uses to set the service environment |
-
-The second is the `appsettings.json` file in the agent's settings directory. The file is optional; create it if it is missing. The `{instance-id}` segment defaults to `default`.
+The `appsettings.json` file in the agent's settings directory is still where `Developer:DisableAutoUpdate` is set. The file is optional; create it if it is missing. The `{instance-id}` segment defaults to `default`.
 
 | Platform | Settings file |
 |----------|---------------|
@@ -67,7 +57,7 @@ The check is against UTC on both ends, not against a timezone. If either the age
 
 You can disable the timestamp check by setting `AgentClockSkewTolerance` to `null`. This is not recommended. It removes the replay-attack protection on the agent endpoints.
 
-When the clock is right, check the installer key. The server logs the reason a registration is rejected, and the exact strings to search for are in [Agent Registration Rejections](#agent-registration-rejections).
+When the clock is right, check the installer key. The server logs only the generic line `Invalid installer key.` and the installer log names the specific reason, and the exact strings to search for are in [Agent Registration Rejections](#agent-registration-rejections).
 
 ### Desktop Client Repair
 
@@ -93,7 +83,7 @@ The agent checks for updates once when it starts, then every six hours.
 
 Turn the check off before replacing the agent binary with a test build, so the next tick does not put the released bundle back. The flag is `DisableAutoUpdate` in the agent's `Developer` configuration section, and there are two ways to set it.
 
-- The settings-directory `appsettings.json` from [Raise the Agent's Log Level](#raise-the-agents-log-level), adding a `Developer` section. This file is watched and the flag is read at check time, so the change applies without a restart.
+- The settings-directory `appsettings.json` from [Raise the Agent's Log Level](#raise-the-agents-log-level), adding a `Developer` section. This file is watched and the flag is read at check time, so disabling auto-update applies without a restart. Re-enabling after the agent started with the flag on requires a restart.
 
   ```json
   {
@@ -110,10 +100,10 @@ An update check forced from the server bypasses the flag and updates the device 
 #### Update Process
 
 1. **Check**: The agent calls `GET /api/agent/updates/get-bundle-metadata/{runtime}`. The response carries the brand, the bundle SHA256, the bundle download URL, the installer SHA256, and the installer download URL.
-2. **Brand and instance check**: If the bundle's brand key addresses a different install, or the instance id differs, the agent treats it as a migration and runs the installer, which moves the install onto the brand and instance id the server names. Publisher is carried in the metadata but is not compared.
+2. **Brand, publisher, and instance check**: If the bundle's brand key addresses a different install, the publisher differs, or the instance id differs, the agent treats it as a migration and runs the installer, which moves the install onto the brand, publisher, and instance id the server names. The instance id comes from the signed deployment-options endpoint, and the check falls back to the current instance id when that call fails.
 3. **Compare**: The agent reads the bundle hash recorded on disk and compares it to the bundle SHA256 from the server. A match means the agent is current and nothing happens. This is a hash comparison, not a version-number comparison.
 4. **Download the bootstrap installer**: On a mismatch, the agent downloads the platform installer to a temporary directory and verifies the downloaded file against the installer SHA256. A hash mismatch deletes the file and stops.
-5. **Run the installer**: The agent launches the installer with `install`, passing the server URI, tenant id, and instance id. The installer then downloads the full bundle, verifies its hash, stops the running services, replaces the binaries, and restarts them. On Linux the installer is started under a `systemd-run` scope so it keeps running after the agent service stops. On macOS it runs as a launchd job. The agent does not stop services or replace binaries itself.
+5. **Run the installer**: The agent launches the installer with `install`, passing the server URI, tenant id, and instance id. The installer then downloads the full bundle, verifies its hash, stops the running services, replaces the binaries, and restarts them. On Linux the installer is started under a `systemd-run` scope so it keeps running after the agent service stops. On macOS the agent starts the installer directly and does not wait for it. The agent does not stop services or replace binaries itself.
 
 Separately, at agent startup the agent deletes stale .NET single-file extraction directories left behind by earlier runs.
 

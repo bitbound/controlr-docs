@@ -22,7 +22,7 @@ There is no `server.alerts.read` permission. The server alert banner is visible 
 
 ### Permission Metadata and the Catalog
 
-The permission catalog is readable through `GET /api/v1/permission-assignments/catalog`. Each entry returns the name, display name, category label, description, the scope kinds the permission may be granted at, and whether the permission is self-removable. The catalog is the authoritative list of valid permission names. Requests that name an unknown permission are denied, and the assignment API rejects them.
+The permission catalog is readable through `GET /api/v1/permission-assignments/catalog?tenantId={tenantId}` (requires `tenant.permissions.read`). Each entry returns the name, display name, category label, description, the scope kinds the permission may be granted at, and whether the permission is self-removable. The catalog is the authoritative list of valid permission names. Requests that name an unknown permission are denied, and the assignment API rejects them.
 
 Each catalog entry records whether its allowed scopes include the Tenant scope. This marks permissions that are addressable inside one tenant. Granting such a permission at Server scope reaches every tenant, so the assignment API rejects Server-scoped allow rows of tenant-addressable permissions for every principal except server service accounts (see [Server Service Accounts](#server-service-accounts-and-the-unrestricted-mode)).
 

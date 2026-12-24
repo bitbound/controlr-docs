@@ -271,7 +271,7 @@ The endpoint finds or creates a **transient user** in the target tenant:
 - No permission assignments of its own
 - The token is scoped to the requested device
 
-Use `/api/v1/logon-tokens/user` for an existing internal account. A caller may name their own account, or any account in the tenant when they hold `tenant.permissions.write`. The account is only a sign-in identity, and the token's grants are the session's only authority. Use `/api/v1/logon-tokens/external` for a user in an external system.
+Use `/api/v1/logon-tokens/user` for an existing internal account. A caller may name their own account, or any account in the tenant when they hold `tenant.permissions.write`. Either case also requires `device.logon-token.create` on the device. The account is only a sign-in identity, and the token's grants are the session's only authority. Use `/api/v1/logon-tokens/external` for a user in an external system.
 
 ControlR issues a single-use logon token that, when opened in a browser, signs the transient user in and lands directly on the device's access page. The response is `200 OK` with `deviceAccessUrl`, `expiresAt`, and `token`. The `deviceAccessUrl` is `/device-access?deviceId={deviceId}&logonToken={token}`.
 
@@ -287,8 +287,8 @@ Transient user accounts are not removed automatically. An hourly cleanup deletes
 
 | Status | Meaning |
 |--------|---------|
-| `400` | Invalid request. Missing credential name, `expiresAt` in the past, malformed `x-api-key` format, purging an active credential. |
-| `401` | Invalid, missing, or throttled `x-api-key` |
+| `400` | Invalid request. Missing credential name, `expiresAt` in the past, purging an active credential. |
+| `401` | Invalid, missing, malformed, or throttled `x-api-key` |
 | `403` | Authenticated but not authorized. The caller lacks the required permission, or the target account is disabled. |
 | `404` | Service account or credential not found |
 | `409` | A server service account with that name already exists |

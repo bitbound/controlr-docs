@@ -41,7 +41,7 @@ The **Invitations** grid on the Users page lists the invitations that have not b
 
 Toolbar controls:
 
-- **Search**: filters the grid rows whose values contain the search text, matched case-insensitively.
+- **Search**: matches the Invitee Email column only, case-insensitively.
 - **Refresh**: reloads the invitation list from the server.
 
 There is no status column. An accepted invitation is removed from the list, so every listed row is still pending. There is no resend action. To re-issue a link, delete the invitation and create a new one. Deletion removes the user account that was created for the invite, which the confirmation dialog warns about. A user who already accepted cannot be deleted this way, because accepting removes the invite row.
@@ -68,7 +68,7 @@ The invited account is created in the inviting tenant and its email address is m
 
 ## API
 
-The V1 endpoints are `/api/v1/invites` with a required `tenantId` query parameter. `POST` and `DELETE` require `tenant.users.write`. `GET` requires `tenant.users.read`, but the invite URL in the response includes the activation code only when the calling credential also holds `tenant.users.write`.
+`POST /api/v1/invites?tenantId={tenantId}` takes a body with the `InviteeEmail` field. `DELETE /api/v1/invites/{inviteId}?tenantId={tenantId}` removes an invite. `POST` and `DELETE` require `tenant.users.write`. `GET` requires `tenant.users.read`, but the invite URL in the response includes the activation code only when the caller also holds `tenant.users.write`. Without write, the response returns the base URL with no activation code.
 
 ## Next
 

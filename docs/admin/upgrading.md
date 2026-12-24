@@ -7,7 +7,7 @@ title: Upgrading
 
 An upgrade replaces the server image or the server files. The server migrates the database schema itself during startup. Every agent then upgrades itself by downloading the new bundle from that server. No other component has a manual migration step.
 
-ControlR is pre-1.0. Behavior changes between version increments, and each release notes page opens with a **Breaking Changes** section. Read it for every version between your current one and the target.
+ControlR is pre-1.0. Behavior changes between version increments, and each release notes page puts a **Breaking Changes** section at or near the top. Read it for every version between your current one and the target.
 
 ### Version tags
 
@@ -116,7 +116,7 @@ curl http://127.0.0.1:5120/health
 # Healthy
 ```
 
-`Healthy` means the process got past migrations and is answering requests, because migrations complete before the app starts listening. It does not mean the database is fine. The only registered check is the built-in self check, so this endpoint reports `Healthy` while PostgreSQL is unreachable.
+`Healthy` means the process got past migrations and is answering requests, because migrations complete before the app starts listening. It does not mean the database is fine. With Redis disabled, as in the default Compose file, the only registered check is the built-in self check. Redis adds its own health check when enabled, so this endpoint reports `Healthy` while PostgreSQL is unreachable.
 
 Confirm which build is serving:
 

@@ -45,7 +45,7 @@ Three environment variables, all required. The server exits at startup with a me
 | --- | --- |
 | `CONTROLR_BASE_URL` | Your server's root URL, e.g. `https://controlr.example.com`. A path base is not supported |
 | `CONTROLR_PAT` | A ControlR personal access token, sent as the `x-personal-token` header on every request |
-| `CONTROLR_TENANT_ID` | The tenant that owns the devices, sent as `tenantId` on every device-scoped call |
+| `CONTROLR_TENANT_ID` | The tenant that owns the devices, sent as `tenantId` on every tenant-scoped call, except `search_devices`, `get_device`, and `get_desktop_sessions` |
 
 The token is never written to the log, never returned in a tool result, and never included in failure text. No tool takes a tenant id as input; the server sends the configured value on every device-scoped call.
 
