@@ -63,27 +63,6 @@ controlr.example.com {
 }
 ```
 
-## Apache Configuration
-
-```apache
-<VirtualHost *:443>
-    ServerName controlr.example.com
-
-    SSLEngine on
-    SSLCertificateFile /etc/letsencrypt/live/controlr.example.com/fullchain.pem
-    SSLCertificateKeyFile /etc/letsencrypt/live/controlr.example.com/privkey.pem
-
-    ProxyPreserveHost On
-    ProxyPass / http://localhost:5120/
-    ProxyPassReverse / http://localhost:5120/
-
-    RewriteEngine on
-    RewriteCond %{HTTP:Upgrade} websocket [NC]
-    RewriteCond %{HTTP:Connection} upgrade [NC]
-    RewriteRule ^/(.*) "ws://localhost:5120/$1" [P,L]
-</VirtualHost>
-```
-
 ## Cloudflare
 
 If Cloudflare's proxy sits in front of the server, turn on the Cloudflare option in `AppOptions`. It has no user interface, so set it through configuration:
