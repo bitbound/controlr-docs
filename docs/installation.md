@@ -77,7 +77,7 @@ With none of them mounted, both bootstrap routines log a skip during startup and
 
 If you do want those accounts created on first startup, keep the mounts and set `ControlR_Bootstrap__AdminEmail`, plus `ControlR_Bootstrap__ServerServiceAccountName` for the service account. The identifier files then need real GUIDs. `bootstrap-admin-pat-token-id`, `bootstrap-server-service-account-id`, and `bootstrap-server-service-account-token-id` each hold one, and a placeholder in any of them stops the server at startup with a message naming the key it could not convert.
 
-`AppOptions__SmtpPassword`, `AppOptions__GitHubClientSecret`, and `AppOptions__MicrosoftClientSecret` are declared in the top-level map but not mounted into any service, so they change nothing until you add them to the `controlr` service's `secrets:` list. Their files still have to exist.
+`AppOptions__SmtpPassword`, `AppOptions__GitHubClientSecret`, `AppOptions__MicrosoftClientSecret`, and `Oidc__ClientSecret` are mounted in the `controlr` service. Their files still have to exist.
 
 The Compose file declares its secret files under `./example-secrets/`, so create the directory and every file the top-level map points at. Compose resolves every declared secret file, whether or not a service mounts it, so a missing file stops the whole stack. Keep the Compose file and `example-secrets/` in the same directory and run the commands from there, because those paths resolve relative to the project directory.
 
@@ -93,7 +93,7 @@ for name in \
   bootstrap-admin-password bootstrap-admin-pat-secret bootstrap-admin-pat-token-id \
   bootstrap-server-service-account-id bootstrap-server-service-account-token-id \
   bootstrap-server-service-account-token-secret \
-  smtp-password github-client-secret microsoft-client-secret
+  smtp-password github-client-secret microsoft-client-secret oidc-client-secret
 do
   [ -s "example-secrets/$name" ] || printf 'replace-me\n' > "example-secrets/$name"
 done
@@ -144,13 +144,13 @@ Installers are downloaded from your own server. They are baked into the server i
 
 The **Deploy** page generates the install command for each runtime.
 
-1. Create an installer key or select an existing one. **Usage-Based** keys expire 24 hours after creation, and they stop working once the allowed number of uses is reached. The expiration time you pick is not used for this type. **Time-Based** keys expire at the time you set. **Persistent** keys do not expire.
+1. Create an installer key or select an existing one. A key with no limit set installs devices until it is revoked. Check **Limit the number of installs** to cap it at a number of devices, and check **Limit the key lifetime** to end it at a moment. See [Installer Keys](/docs/user-guide/installer-keys).
 2. The secret is shown when the key is created. Save it there if you plan to reuse the key, since the key list does not show it again.
 3. Pick the target platform tab. The tabs are **Windows x64**, **Windows x86**, **Mac Apple Silicon**, **Mac Intel**, and **Linux**.
 4. Optionally add device tags and a customer.
 5. Copy the generated command using the copy icon on the script field and run it on the target device.
 
-The generated command always fills in `-s`, `-t`, and `-ks`. It adds `-ki` when a key is selected, and `-i`, `-d`, `-c`, and `-g` when you set them.
+The generated command always fills in `-s`, `-t`, `-ki`, and `-ks`. It includes `-i` by default, using the deployment instance ID or the server host. It adds `-d`, `-c`, and `-g` when you set them.
 
 ### Manual Installation
 
@@ -237,11 +237,13 @@ sudo /tmp/ControlR.Agent.Installer repair-desktop
 
 The installer is a bootstrap. It asks your server for the current bundle metadata, checks that the bundle's brand key matches its own, downloads the bundle, and checks its SHA-256 hash before it writes anything.
 
-**Linux.** Extracts the bundle to `/usr/local/bin/ControlR/<instance-id>`. The instance ID defaults to `default`, so a plain install lands in `/usr/local/bin/ControlR/default`. Writes a system unit at `/etc/systemd/system/controlr.agent.service` and a user unit at `/etc/systemd/user/controlr.desktop.service`, then enables and starts the agent, enables the desktop unit globally, and starts the desktop client for users already logged in. The desktop client runs as the console user, not as root. Pass `-i` and both unit names gain the instance ID, for example `controlr.agent-myserver.service`.
+**Linux.** Extracts the bundle to `/usr/local/bin/Bitbound/ControlR/<instance-id>`. The instance ID defaults to `default`, so a plain install lands in `/usr/local/bin/Bitbound/ControlR/default`. Writes a system unit at `/etc/systemd/system/controlr.agent.service` and a user unit at `/etc/systemd/user/controlr.desktop.service`, then enables and starts the agent, enables the desktop unit globally, and starts the desktop client for users already logged in. The desktop client runs as the console user, not as root. Pass `-i` and both unit names gain the instance ID, for example `controlr.agent-myserver.service`.
 
-**macOS.** Extracts the app bundle to `/Applications/ControlR.app` and the agent to `/Library/Application Support/ControlR/<instance-id>`. Writes three launchd jobs: a LaunchDaemon for the agent at `/Library/LaunchDaemons/app.controlr.agent.plist`, a LaunchAgent for the desktop client at `/Library/LaunchAgents/app.controlr.desktop.plist`, and a LaunchDaemon the updater uses to run installer commands at `/Library/LaunchDaemons/app.controlr.agent.installer.plist`. The desktop client is an agent, not a daemon, because it has to run inside the user's GUI session. An instance ID is inserted as one more dot-separated component in each of these names, and in the bundle name too. With `-i myserver` you get `/Applications/ControlR.myserver.app` and `/Library/LaunchDaemons/app.controlr.agent.myserver.plist`.
+**macOS.** Extracts the app bundle to `/Applications/ControlR.app` and the agent to `/Library/Application Support/Bitbound/ControlR/<instance-id>`. Writes three launchd jobs: a LaunchDaemon for the agent at `/Library/LaunchDaemons/app.controlr.agent.plist`, a LaunchAgent for the desktop client at `/Library/LaunchAgents/app.controlr.desktop.plist`, and a LaunchDaemon the updater uses to run installer commands at `/Library/LaunchDaemons/app.controlr.agent.installer.plist`. The desktop client is an agent, not a daemon, because it has to run inside the user's GUI session. An instance ID is inserted as one more dot-separated component in each of these names, and in the bundle name too. With `-i myserver` you get `/Applications/ControlR.myserver.app` and `/Library/LaunchDaemons/app.controlr.agent.myserver.plist`.
 
-**Windows.** Installs to `C:\Program Files\ControlR\<instance-id>`, creates the agent as an auto-start Windows service with `sc.exe`, and starts it.
+**Windows.** Installs to `C:\Program Files\Bitbound\ControlR\<instance-id>` for `win-x64`, or `C:\Program Files (x86)\Bitbound\ControlR\<instance-id>` for `win-x86` on a 64-bit host, creates the agent as an auto-start Windows service with `sc.exe`, and starts it.
+
+The publisher directory in those paths is the vendor segment, `Bitbound` in the standard build. An install that predates the publisher directory moves itself into place during its next automatic update, and its settings file is staged into the new location. [Upgrading](/docs/admin/upgrading) covers that move.
 
 ### Device Registration
 
@@ -263,6 +265,9 @@ The option names are the same on every platform, and they are lowercase kebab-ca
 | `--device-id` (`-d`) | No | GUID of an existing device to reuse. Otherwise the installer reuses the saved ID or generates one |
 | `--device-tags` (`-g`) | No | Comma-separated tag GUIDs |
 | `--customer` (`-c`) | No | GUID of the customer to assign the device to |
+| `--previous-brand-name` | No | Brand name of an agent install this one replaces. Set only during a cross-brand migration. The old install is removed once this brand is installed and running, and the server authorizes the migration |
+| `--previous-instance-id` | No | Instance ID of the agent install being replaced, set only during a migration. Omit when that install used the default instance ID |
+| `--previous-publisher` | No | Publisher of the agent install being replaced, the vendor directory its paths sit under. Omit when that install predates the vendor directory. Set only during a migration |
 
 `uninstall` and `repair-desktop` accept only `--instance-id`.
 

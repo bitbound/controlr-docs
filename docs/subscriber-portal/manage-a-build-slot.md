@@ -5,9 +5,9 @@ title: Manage A Build Slot
 
 ## Open A Slot
 
-From the dashboard, each slot your entitlement grants appears as a card. Select **Configure slot** to open a slot you can edit. If you have read-only access to a slot, the button reads **View slot** and saving is disabled. The button label follows your access on that slot.
+From the dashboard, each slot your entitlement grants appears as a card. A configured editable slot shows **Open slot**. An unconfigured editable slot shows **Configure slot**. Read-only slots show **View slot**, and saving is disabled. The button label follows your access on that slot.
 
-The slot page has three areas: a configuration form, a private-assets panel, and a builds panel.
+The slot page has two tabs. The **Build** tab holds the builds panel. The **Configure** tab holds the configuration form and the private-assets panel. The portal treats a slot as configured once its brand name is saved: such a slot opens on **Build**. A slot without a brand name opens on **Configure**, and its **Build** tab stays disabled until it has one.
 
 ## Configure The Slot
 
@@ -27,6 +27,8 @@ Under **Dark theme colors** and **Light theme colors** you set seven colors for 
 
 You can also select **Export JSON** to download the current configuration and **Import JSON** to load one you saved earlier. This is a quick way to copy settings between slots. The exported file covers form values only. It carries no assets. See [Slot Configuration Reference](/docs/subscriber-portal/slot-configuration#export-and-import-configuration-json) for the file shape.
 
+Select **Preview** to open the customization previewer. It mocks the built app's web device access screen and the desktop client from your unsaved draft, so you can see your brand name, colors, CSS, and the hide-sponsorship switch before you spend a build. See [Preview Your Customization](/docs/subscriber-portal/slot-configuration#preview-your-customization).
+
 ## Upload Branded Assets
 
 The private-assets panel holds the image files that appear in your build. Three fields appear in each of three sections, **Default**, **Dark**, and **Light**:
@@ -41,13 +43,21 @@ For each one, select **Upload asset**. After an upload, the button becomes **Rep
 
 ## Run A Build
 
-The builds panel drives the build process.
+The builds panel on the **Build** tab drives the build process.
 
-1. On the slot page, go to the **Builds** panel.
+1. On the slot page, open the **Build** tab.
 2. Select **Trigger build**. The portal starts a build for the slot using the configuration saved on the slot and the assets stored on it. A slot with zero uploaded assets still builds.
 3. Watch the latest status. While a build is in flight the panel pulls its state from GitHub about every 10 seconds on its own, and stops once the build reaches a final state. Select **Refresh status** to pull again after that.
 
 While a build is running, the trigger button becomes **Cancel build**. The portal asks you to confirm, since cancelling asks GitHub to stop the underlying run. Confirm with **Cancel build** or leave it running with **Keep building**. See [Build Lifecycle](/docs/subscriber-portal/build-lifecycle) for what cancelling does and does not guarantee.
+
+### Update The Build Ref
+
+When your slot builds from an older release tag and a newer release exists in the ref list, the builds panel shows an **Update** button. It needs **Execute** and **Write** access and disappears while a build is active.
+
+Select **Update** to open the confirmation dialog. It shows the move from the slot's current ref to the newest release, states that the slot builds from an outdated release tag, and offers a **Build now?** switch that is on by default. Confirm with **Update**. The slot's saved source ref changes to the newest release, and with **Build now?** on the portal triggers a build for it right away. Turn the switch off to change the saved ref without building.
+
+The newest release is picked by comparing version numbers the way NuGet orders them, so `v0.31.55.0` reads as newer than `v0.31.6.0`. A slot whose ref cannot be parsed as a release version never sees the button. Changing the ref by hand in the configuration form works the same way, without the immediate-build option.
 
 ### Build Statuses
 
@@ -68,9 +78,9 @@ Below the current build, the **Recent build history** list shows past builds new
 
 A successful build adds a delivery card to the builds panel, beside the build status. The card's heading follows the slot's [Delivery format](/docs/subscriber-portal/slot-configuration#delivery-format).
 
-A **Docker image** slot shows an **Image delivery** card with the produced image reference and a pull command. Select **Copy pull command** to copy the command you use to pull the image from the private registry. The command is masked until you reveal it.
+A **Docker image** slot shows an **Image pull command** card with the produced image reference and a pull command. Select **Copy pull command** to copy the command you use to pull the image from the private registry. The command is masked until you reveal it.
 
-A **ZIP download** slot shows a **ZIP delivery** card naming the built server version and its runtime, with a **Download server** button. The button reads **Preparing...** while the link is created, and the card notes that each download link is valid for a few minutes. Before a build succeeds, the card says an archive becomes available once it does.
+A **ZIP download** slot shows a **ZIP download** card naming the built server version and its runtime, with a **Download server** button. The button reads **Preparing...** while the link is created, and the card notes that each download link is valid for a few minutes. Before a build succeeds, the card says an archive becomes available once it does.
 
 Both cards depend on the slot's **Credentials** permission. Without it, the ZIP card says the built server is available to accounts that can view the slot's credentials, and there is no pull command to copy. See [Getting Your Image](/docs/subscriber-portal/getting-your-image) for the full pull command, where the credential comes from, and how long a copied command keeps working. See [Organization Access](/docs/subscriber-portal/organization-access) for how that access is granted in an organization.
 

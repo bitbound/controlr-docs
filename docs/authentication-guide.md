@@ -5,7 +5,7 @@ title: Authentication Guide
 
 ## Overview
 
-ControlR authenticates every request through one dynamic authentication policy scheme, which inspects the request and picks a handler per request. Five authentication schemes are supported:
+ControlR authenticates interactive and machine-to-machine API requests through one dynamic authentication policy scheme, which inspects the request and picks a handler per request. Five authentication schemes are supported:
 
 1. **Cookie**: the default for the web UI (Blazor Web App).
 2. **Logon Token**: single-use, single-device URLs for granting ad-hoc browser sessions.
@@ -13,7 +13,7 @@ ControlR authenticates every request through one dynamic authentication policy s
 4. **Personal Access Token (PAT)**: long-lived, per-user tokens sent in the `x-personal-token` header.
 5. **Service Account credential**: non-interactive identities sent in the `x-api-key` header. Both server-kind and tenant-kind accounts use this header, and a tenant-kind account is confined to its own tenant.
 
-External identity providers (Microsoft, GitHub) and passkeys (WebAuthn) are part of the cookie sign-in flow. They do not produce bearer tokens, and they are not available to the machine-to-machine schemes.
+External identity providers (Microsoft, GitHub, and any OpenID Connect authority you configure), and passkeys (WebAuthn) are part of the cookie sign-in flow. They do not produce bearer tokens, and they are not available to the machine-to-machine schemes.
 
 ## Dynamic Authentication Scheme
 
@@ -46,7 +46,11 @@ This is the default. Users land on the login page, submit credentials, and recei
 4. Alternatively, choose **Sign in with a passkey** to skip the password, or use a configured external provider.
 5. An authentication cookie is set for the session.
 
-**Logout:** use the logout button in the UI, or `POST /api/auth/logout`.
+Passwords need at least 8 characters, including an uppercase letter, a lowercase letter, and a digit. A special character is not required. The credential-change endpoint caps a new password at 100 characters.
+
+A browser sign-in stays valid for 12 hours by default, counted from the moment of sign-in and not extended by activity (`ControlR_AppOptions__SignInSessionExpirationHours`). At expiry the browser passes the sign-in checks again, so an account an identity provider removes stops working within that window instead of staying signed in. "Remember me" and `PersistPasskeyLogin` decide whether a session survives closing the browser, not how long it lives.
+
+**Logout:** use the logout button in the UI, or `POST /api/auth/logout`. The UI logout path ends your session with the identity provider when single sign-on is configured, unless `Oidc:EnableRpInitiatedLogout` is `false`. The API logout only clears the local cookie.
 
 ## 2. Bearer Token Authentication (Interactive Login)
 
@@ -80,7 +84,7 @@ The request body accepts `email`, `password`, and optionally `twoFactorCode` or 
 
 When `requiresTwoFactor` is `true`, `tokens` is absent. Resend the request with `twoFactorCode` or `twoFactorRecoveryCode`.
 
-When `requiresPasswordChange` is `true`, `tokens` is also absent. The account's password must be changed before it can obtain a token. Call `POST /api/auth/change-password-with-credentials` with `email`, `currentPassword`, `newPassword`, and `twoFactorCode` if the account has 2FA. Until the change succeeds, middleware rejects every other authenticated API path with `403`.
+When `requiresPasswordChange` is `true`, `tokens` is also absent. The account's password must be changed before it can obtain a token. Call `POST /api/auth/change-password-with-credentials` with `email`, `currentPassword`, `newPassword`, and `twoFactorCode` if the account has 2FA. Until the change succeeds, other `/api` paths return `403`, while the allowlisted authentication paths still work. The web UI is redirected to the password-change page instead of being forbidden.
 
 ### Stock Identity endpoints
 
@@ -118,7 +122,7 @@ A logon token grants a browser a session for one device. The request must carry 
 https://your-server/device-access?logonToken=<token>&deviceId=<device-guid>
 ```
 
-The handler validates and consumes the token in the same call, so a logon token is single-use. It also requires the device ID to match the token's grant, and a token may be restricted to specific desktop sessions. On success the handler signs in the application cookie scheme for a fresh session window, measured from redemption and defaulting to 480 minutes, so the follow-up requests that a page makes are covered by the cookie rather than by replaying the token. That window is independent of the token's own expiry.
+The handler validates and consumes the token in the same call, so a logon token is single-use. It also requires the device ID to match the token's grant, and a token may be restricted to specific desktop sessions. On success the handler signs in the application cookie scheme for a fresh session window, measured from redemption and defaulting to 480 minutes, so the follow-up requests that a page makes are covered by the cookie rather than by replaying the token. That window is independent of the token's own expiry. The session is confined to the device access page. Account management pages and passkey creation refuse it, and the main UI shows a notice in place of the shell. The server never rebuilds the cookie from the account record, so the token's grants remain the session's only authority.
 
 ## External Authentication Providers
 
@@ -126,10 +130,13 @@ The handler validates and consumes the token in the same call, so a logon token 
 |---|---|
 | Microsoft Account | `ControlR_AppOptions__MicrosoftClientId`, `ControlR_AppOptions__MicrosoftClientSecret` |
 | GitHub OAuth | `ControlR_AppOptions__GitHubClientId`, `ControlR_AppOptions__GitHubClientSecret` |
+| Any OpenID Connect authority | `ControlR_Oidc__Authority`, `ControlR_Oidc__ClientId`, `ControlR_Oidc__ClientSecret`, plus the optional keys in the [Configuration reference](/docs/configuration#single-sign-on-openid-connect) |
 
-Set both a Client ID and a Client Secret to make the provider appear on the login page.
+Set both a Client ID and a Client Secret to make the provider appear on the login page. The OpenID Connect provider reads nothing until all three of its keys are set, and its login button carries the `Oidc:DisplayName` label, "Single Sign-On" by default. It can be limited to an allow-list of groups or roles with `Oidc:RequiredGroups`, and a first sign-in from an account the server has never seen creates that account, joining the existing tenant or creating the first one. Public registration and single sign-on cannot both be enabled; with both on, the server refuses to start.
 
-An external sign-in does not silently attach itself to an existing account. The server looks for a user who already has a login for that provider and provider key, and signs that user in. If nobody has linked it, the visitor is shown a registration form, which creates a new account and a new tenant through the public-registration path. That path is refused when registration is closed, so close signup before you enable a provider if you do not want new tenants appearing. Existing users link an external account themselves from **Manage account** → **External logins**. See [Configuration](/docs/configuration) for setup details.
+Set `ControlR_AppOptions__DisableLocalAuth` to `true` to refuse local passwords, passkeys, and local registration, so only the external providers can sign in. Personal access tokens, logon tokens, service accounts, and agent signatures are unaffected. If the provider becomes unreachable, set the flag back to `false` and restart to recover.
+
+An external sign-in through Microsoft or GitHub does not silently attach itself to an existing account. The server looks for a user who already has a login for that provider and provider key, and signs that user in. If nobody has linked it, the visitor is shown a registration form, which creates a new account and a new tenant through the public-registration path. That path is refused when registration is closed, so close signup before you enable a provider if you do not want new tenants appearing. Existing users link an external account themselves from **Manage account** → **External logins**. See [Configuration](/docs/configuration) for setup details.
 
 ## Two-Factor Authentication (2FA)
 
@@ -155,7 +162,7 @@ Two different bootstraps exist, and they use different credentials.
 
 ControlR uses a fine-grained, scope-based permission system instead of fixed roles. Each capability is a namespaced permission (e.g. `device.read`, `tenant.users.write`) granted to a principal (user, user group, service account, personal access token, or logon token) at a specific scope (server, tenant, customer, device group, device, or user group). Most policies are tenant-scoped and resolve against the caller's own tenant claim. An explicit deny always overrides allow.
 
-To make broad grants easy, ControlR provides named **presets**, which are curated bundles of related permissions. The seven presets are Server Administrator, Tenant Administrator, Device Superuser, Agent Installer, Installer Key Manager, Service Account Manager, and Self Service. Self Service is seeded automatically for every new user, including one created through an external login, and it covers that user's own personal access tokens. Applying a preset grants all of its permissions at the appropriate scope.
+To make broad grants easy, ControlR provides named **presets**, which are curated bundles of related permissions. The eight presets are Server Administrator, Tenant Administrator, Device Superuser, Agent Installer, Installer Key Manager, Scripts Manager, Service Account Manager, and Self Service. Self Service is seeded automatically for every new user, including one created through an external login, and it covers that user's own personal access tokens and personal script library. Applying a preset grants all of its permissions at the appropriate scope.
 
 Permissions are managed through the **Permissions** page (`/permissions`). See [Permissions](/docs/user-guide/permissions) and the [Permission System](/docs/permission-system) for the full model.
 

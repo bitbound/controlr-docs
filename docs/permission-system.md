@@ -9,7 +9,7 @@ ControlR's authorization layer is a fine-grained, scope-based permission system.
 
 ### Permission Names
 
-Every capability in ControlR has a unique, namespaced permission identifier following the pattern `<resource>.<action>`, such as `device.read`, `device.remote-control.connect`, or `tenant.permissions.write`. The server's permission catalog lists each name with a display name, category, description, and the scope kinds at which it may be granted. There are 68 catalog entries.
+Every capability in ControlR has a unique, namespaced permission identifier following the pattern `<resource>.<action>`, such as `device.read`, `device.remote-control.connect`, or `tenant.permissions.write`. The server's permission catalog lists each name with a display name, category, description, and the scope kinds at which it may be granted. The catalog holds 78 entries, 10 of them belonging to experimental features (scripting and Flash Assist) that stay hidden until their `ExperimentalFeatures` flag is enabled, so a default server shows 68.
 
 | Permission name | Capability |
 |---|---|
@@ -22,7 +22,7 @@ There is no `server.alerts.read` permission. The server alert banner is visible 
 
 ### Permission Metadata and the Catalog
 
-The permission catalog is readable through `GET /api/v1/permission-assignments/catalog`. Each entry returns the name, display name, category label, description, the scope kinds the permission may be granted at, and whether the permission is self-removable. The catalog is the authoritative list of valid permission names. Requests that name an unknown permission are denied, and the assignment API rejects them.
+The permission catalog is readable through `GET /api/v1/permission-assignments/catalog?tenantId={tenantId}` (requires `tenant.permissions.read`). Each entry returns the name, display name, category label, description, the scope kinds the permission may be granted at, and whether the permission is self-removable. The catalog is the authoritative list of valid permission names. Requests that name an unknown permission are denied, and the assignment API rejects them.
 
 Each catalog entry records whether its allowed scopes include the Tenant scope. This marks permissions that are addressable inside one tenant. Granting such a permission at Server scope reaches every tenant, so the assignment API rejects Server-scoped allow rows of tenant-addressable permissions for every principal except server service accounts (see [Server Service Accounts](#server-service-accounts-and-the-unrestricted-mode)).
 
@@ -72,17 +72,20 @@ A user's effective rules are the union of their direct assignments plus the assi
 
 ### Permission Presets
 
-Because raw permission names are hard to reason about, ControlR ships named presets. A preset is a curated bundle of permissions, and there are seven of them.
+Because raw permission names are hard to reason about, ControlR ships named presets. A preset is a curated bundle of permissions, and there are eight of them.
 
 | Preset | Count | Permissions |
 |--------|-------|-------------|
-| `Server Administrator` | 14 | `server.authorization-logs.read`, `server.permissions.read`, `server.permissions.write`, `server.settings.write`, `server.tenants.delete`, `server.tenants.read`, `server.tenants.write`, `server.telemetry.read`, `server.service-accounts.read`, `server.service-accounts.write`, `server.service-accounts.rotate-credentials`, `tenant.permissions.read`, `tenant.permissions.deny`, `tenant.authorization-logs.read` |
-| `Tenant Administrator` | 30 | All 16 `tenant.*` permissions, `user-group.assign-users`, `device-group.assign-devices`, the four `personal-access-token.*` permissions, the three `service-account.*` permissions, the four `installer-key.*` permissions (`installer-key.self.read`, `installer-key.self.write`, `installer-key.others.read`, `installer-key.others.write`), `agent.install` |
-| `Device Superuser` | 27 | All 27 `device.*` permissions (read, delete, alias, tags, desktop preview, logs, overview, the five remote-control permissions, Ctrl-Alt-Del, clipboard read/write, chat, VNC relay, the five file-system permissions, terminal, logon-token create, wake, power, agent update) |
+| `Server Administrator` | 15 | `server.audit-logs.read`, `server.permissions.read`, `server.permissions.write`, `server.settings.write`, `server.tenants.delete`, `server.tenants.read`, `server.tenants.write`, `server.telemetry.read`, `server.service-accounts.read`, `server.service-accounts.write`, `server.service-accounts.rotate-credentials`, `tenant.permissions.read`, `tenant.permissions.deny`, `tenant.audit-logs.read`, `assist-sessions.connect` |
+| `Tenant Administrator` | 39 | All 24 `tenant.*` permissions, `user-group.assign-users`, `device-group.assign-devices`, `device.script.execute`, the four `personal-access-token.*` permissions, the three `service-account.*` permissions, the four `installer-key.*` permissions (`installer-key.self.read`, `installer-key.self.write`, `installer-key.others.read`, `installer-key.others.write`), `agent.install` |
+| `Device Superuser` | 29 | All 28 `device.*` permissions (read, delete, alias, tags, desktop preview, logs, overview, the five remote-control permissions, Ctrl-Alt-Del, clipboard read/write, chat, script execution, VNC relay, the five file-system permissions, terminal, logon-token create, wake, power, agent update) and `assist-sessions.connect` |
 | `Agent Installer` | 3 | `agent.install`, `installer-key.self.read`, `installer-key.self.write` |
 | `Installer Key Manager` | 5 | `installer-key.self.read`, `installer-key.self.write`, `installer-key.others.read`, `installer-key.others.write`, `agent.install` |
+| `Scripts Manager` | 7 | `tenant.scripts.read`, `tenant.scripts.write`, `tenant.scripts.delete`, `tenant.scripts.self.write`, `tenant.script-schedules.read`, `tenant.script-schedules.write`, `tenant.script-schedules.delete` |
 | `Service Account Manager` | 3 | `service-account.read`, `service-account.write`, `service-account.rotate-credentials` |
-| `Self Service` | 2 | `personal-access-token.self.read`, `personal-access-token.self.write` |
+| `Self Service` | 3 | `personal-access-token.self.read`, `personal-access-token.self.write`, `tenant.scripts.self.write` |
+
+The scripting permissions and `Scripts Manager` belong to the experimental scripting feature, and `assist-sessions.connect` to experimental Flash Assist. With the feature flags off, those permissions are hidden from the assignable catalog, so the Permissions page cannot grant them individually. Grants that name them are never deleted or blocked, and the API evaluates them; enabling the flag is what reveals the feature's screens. `Scripts Manager` is authorship only: without `device.script.execute`, a holder can write a schedule but nothing it targets will run until device reach is granted separately.
 
 Presets are applied at three points, and each writes one allow row per permission at the permission's broadest tenant-legal scope. For device permissions that is Tenant scope, not Server. Server-only permissions (the `server.*` set) fall back to Server scope because no tenant-legal scope exists for them.
 
@@ -109,9 +112,9 @@ Each explicit data row records:
 
 Server-scoped rows carry no owning tenant. Which rows an administrator can see depends on the administrator's capabilities (see [Grant Row Visibility](#grant-row-visibility)).
 
-### Authorization Change Logs
+### Audit Logs
 
-Every mutation to permission assignments or credential scopes creates an authorization change log entry. Each entry records the assignment values before and after the change, the actor who made it, the caller's IP address, and a correlation id. Background services write entries with no actor and no IP. The log is readable through its own API and provides an auditable trail for compliance and troubleshooting.
+Mutations across the product create audit log entries: permission assignments and credential scopes, customers, device groups, user groups, service accounts and their credentials, installer key revocations and restores, and, with scripting enabled, scripts and script schedules. Each entry records the target values before and after the change, the actor who made it, the caller's IP address, and a correlation id. Background services write entries with no actor and no IP. The log is readable through its own API and from the **Audit Logs** page (`/audit-logs`) and the server-scoped **Server Audit Logs** page (`/server-audit-logs`), gated on `tenant.audit-logs.read` and `server.audit-logs.read`. Entries are kept for 365 days by default, set with `AppOptions:AuditLogRetentionDays`.
 
 ## The Evaluation Algorithm
 
@@ -206,7 +209,7 @@ PATs authenticate as their owning user, plus credential claims. The token record
 - **Restricted** (the default): the token evaluates only its own scope rows. Zero rows deny everything. Each request additionally requires the owner's effective permissions to cover it, checked at evaluation time and enforced at creation time, so a token can never outlive its owner's rights.
 - **InheritOwner**: the token evaluates exactly as its owning user. Scope rows are not consulted.
 
-A background sweep runs every 15 minutes and deletes allow rows that the owner no longer covers (for example after the owner lost a permission). The rows were already inert at evaluation time, so this is storage hygiene rather than a security boundary, and each trim is recorded in the authorization change log. Deny rows are never trimmed. Denies are deliberately allowed to exceed the owner's reach.
+A background sweep runs every 15 minutes and deletes allow rows that the owner no longer covers (for example after the owner lost a permission). The rows were already inert at evaluation time, so this is storage hygiene rather than a security boundary, and each trim is recorded in the audit log. Deny rows are never trimmed. Denies are deliberately allowed to exceed the owner's reach.
 
 ## Logon Tokens
 
@@ -215,7 +218,7 @@ A logon token is a single-use, device-bound credential. It holds a hashed token 
 - Without explicit scopes the token is created with two baseline grants, Device-scoped `device.read` and `device.overview.read` on its device. That baseline is a viewer credential. Remote control is deliberately absent from it, so a scopeless token cannot drive the machine. Control has to be asked for by name in the explicit list.
 - With explicit scopes the token is created without the baseline and the explicit list becomes its full permission set. The scopes must be Device-scoped, must target the token's own device, and `device.read` is unioned in automatically.
 
-Redeeming a token consumes it and signs the redeemer in as the token's creating user with claims that pin the session: `controlr:credential:type` = `LogonToken`, `controlr:credential:id`, and a device-session-scope claim. From there the server answers from the token's device-scoped grants instead of the user's own grants, so the session is bounded by the token, not by the creator's breadth.
+Redeeming a token consumes it and signs the redeemer in as the token's target user with claims that pin the session: `controlr:credential:type` = `LogonToken`, `controlr:credential:id`, and a device-session-scope claim. From there the server answers from the token's device-scoped grants instead of the account's own grants, so the session is bounded by the token, not by the account's breadth. The target account is only a sign-in identity. Its own permissions do not add to the session.
 
 One further gate applies when the session is opened. A logon-token session may act only on its bound device, and when the token carried an allowed-session list the requested system session id must be in it. Other principals pass unconditionally and are governed by ordinary permissions instead.
 
@@ -272,7 +275,7 @@ For flows like agent installation and tag assignment, the server also answers pe
 
 ## Managing Assignments
 
-The assignment management API implements the admin operations: create/update/delete single or batch assignments, apply presets, and replace a principal's assignments for the scope kinds being sent. Every write emits an authorization change log entry, duplicates are rejected with a conflict, and replaces are applied atomically for the principal. Key guardrails:
+The assignment management API implements the admin operations: create/update/delete single or batch assignments, apply presets, and replace a principal's assignments for the scope kinds being sent. Every write emits an audit log entry, duplicates are rejected with a conflict, and replaces are applied atomically for the principal. Key guardrails:
 
 - **Write authority**: managing tenant-scoped rows requires `tenant.permissions.write`. Managing server-scoped rows requires `server.permissions.write`. Creating or editing a row whose effect is Deny additionally requires `tenant.permissions.deny`, at any target scope including Server.
 - **Delegated administration**: the write check tests only the management permission, not whether the actor holds the permission being granted. A `tenant.permissions.write` holder can grant any tenant-scoped permission to anyone, including themselves, so that permission is de facto full tenant admin. This is intentional (see [Delegated Administration](#delegated-administration-for-direct-grants)). User creation narrows the rule for the `Tenant Administrator` preset, which also demands `tenant.permissions.deny`, so a `tenant.users.write` holder cannot mint a new permission manager.
