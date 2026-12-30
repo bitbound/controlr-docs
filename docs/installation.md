@@ -7,6 +7,16 @@ Install ControlR using Docker Compose.
 
 Prerequisites are listed in the [Getting Started guide](/docs/getting-started).
 
+## Verify the image signature
+
+Published `bitbound/controlr` images are signed keylessly with Sigstore cosign. The signing identity is the GitHub Actions OIDC token for the `publish-docker.yml` workflow, so no private key is stored. Install cosign from [sigstore/cosign releases](https://github.com/sigstore/cosign/releases), then verify the tag you are about to pull before the first `docker compose up`:
+
+```bash
+cosign verify --certificate-identity-regexp '^https://github.com/bitbound/ControlR-dev/.github/workflows/publish-docker.yml@refs/(heads|tags)/.*$' --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' bitbound/controlr:latest
+```
+
+Replace `latest` with the version tag you intend to pin when you pin one. A successful check proves the image was built and published by this project's `publish-docker.yml` workflow and matches the digest that workflow signed. It does not prove the software is safe. Images published before signing was added will not verify.
+
 ## Quick Start
 
 ### Using Environment Variables
