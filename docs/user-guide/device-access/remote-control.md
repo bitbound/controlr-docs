@@ -153,7 +153,7 @@ Permission checks run at two layers. The viewer app asks the server for your eff
 
 Within a started session, commands that ride the remote-control stream (input, keyframe requests, capture-setting changes, and session close) travel over the WebSocket relay, which pairs the two sockets and forwards bytes without evaluating permissions per command. The server gates that traffic at session start today, and per-command server-side enforcement is planned. Actions that travel over the SignalR hub instead of the stream are checked on the server on every call: the **Ctrl+Alt+Del** invocation against `device.ctrl-alt-del.send`, and terminal input, chat, and file operations against their own permissions.
 
-The **Block User Input**, clipboard, and **Privacy Screen** controls no longer appear in the web viewer. The permissions that used to gate them, `device.remote-control.block-input`, `device.clipboard.read`, `device.clipboard.write`, and `device.remote-control.privacy-screen`, are no longer in the catalog, because the server never enforced them. The desktop viewer still shows most of these controls.
+The **Block User Input**, clipboard, and **Privacy Screen** controls are offered to anyone who holds `device.remote-control.connect`. The permissions that used to name them, `device.remote-control.block-input`, `device.clipboard.read`, `device.clipboard.write`, and `device.remote-control.privacy-screen`, are no longer in the catalog, because the server never evaluated them.
 
 ## VNC Relay
 

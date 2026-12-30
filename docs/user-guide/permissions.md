@@ -20,7 +20,7 @@ A permission assignment is a single row that records:
 
 A user's effective permissions are the union of their direct assignments plus those inherited through every user group they belong to.
 
-Six remote-control permissions are no longer in the catalog: `device.remote-control.interact`, `device.remote-control.block-input`, `device.remote-control.elevated-desktop`, `device.remote-control.privacy-screen`, `device.clipboard.read`, and `device.clipboard.write`. The server never enforced them, because viewer commands ride the remote-control stream and only `device.remote-control.connect` is checked when a session starts. Assignments for them that already exist no longer grant anything and no longer appear in the picker.
+Six remote-control permissions are no longer in the catalog: `device.remote-control.interact`, `device.remote-control.block-input`, `device.remote-control.elevated-desktop`, `device.remote-control.privacy-screen`, `device.clipboard.read`, and `device.clipboard.write`. The server never evaluated them, because viewer commands ride the remote-control stream and only `device.remote-control.connect` is checked when a session starts. They no longer appear in the picker, and the controls they named are offered to anyone who holds `device.remote-control.connect`.
 
 ## Managing Assignments
 
