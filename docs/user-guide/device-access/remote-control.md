@@ -52,7 +52,7 @@ The active-session toolbar has four popovers, **View**, **Input**, **Quality**, 
 | Full screen | **Toggle Fullscreen** |
 | Disconnect | **Close Connection** |
 
-The **Input** popover holds **View Only**, **Block User Input** (Windows devices, requires `device.remote-control.block-input`), the clipboard buttons **Send Clipboard**, **Receive Clipboard**, and **Type Clipboard** (gated by `device.clipboard.write` and `device.clipboard.read`), **Ctrl+Alt+Del**, and a per-session **Keyboard Input Mode** picker. The **View** popover holds the view mode, scale, an **Auto Pan** option that follows the remote cursor, a display picker, and a **Privacy Screen** toggle that blacks out the physical display while the stream stays visible (Windows only).
+The **Input** popover holds **View Only**, **Ctrl+Alt+Del**, and a per-session **Keyboard Input Mode** picker. The **View** popover holds the view mode, scale, an **Auto Pan** option that follows the remote cursor, and a display picker.
 
 The **Extras** popover holds a **Metrics** switch, plus a per-session **DirectX** switch that appears only for Windows devices. The metrics overlay draws measured numbers over the picture: **Mbps In**, **Mbps Out**, **FPS**, the capture **Mode**, **Current Quality**, and **Latency** in milliseconds. This is where you look to see what a bandwidth cap or an auto-quality threshold actually did to a live session.
 
@@ -146,16 +146,14 @@ The **Ctrl+Alt+Del** button sits under "Security" in the **Input** popover. It r
 | Permission code | Gates |
 |-----------------|-------|
 | `device.remote-control.connect` | Menu entry, session list, and session start |
-| `device.remote-control.interact` (reported by the server, but the browser UI does not hide input controls for it today) | The mouse, keyboard, wheel, and typed-text controls in the **Input** popover |
 | `device.desktop-preview.read` | The **Preview** button on session cards |
-| `device.remote-control.block-input` | The **Block User Input** toggle (Windows only) |
-| `device.remote-control.privacy-screen` | The **Privacy Screen** switch in the **View** popover (Windows only) |
 | `device.ctrl-alt-del.send` | The **Ctrl+Alt+Del** button (Windows only) |
-| `device.clipboard.read` / `device.clipboard.write` | Receiving / sending and typing clipboard content |
 
-Permission checks run at two layers. The viewer app asks the server for your effective permission set on the device and offers only the controls you hold: the input controls need `device.remote-control.interact`, the clipboard buttons need `device.clipboard.write` and `device.clipboard.read`, the block-input toggle needs `device.remote-control.block-input`, and the privacy-screen toggle needs `device.remote-control.privacy-screen`. The server checks the session itself: opening a session needs `device.remote-control.connect` on the device, and a refused attempt is written to the server log at critical level.
+Permission checks run at two layers. The viewer app asks the server for your effective permission set on the device and offers only the controls you hold. The server checks the session itself, and opening a session needs `device.remote-control.connect` on the device. A refused attempt is written to the server log at critical level.
 
-Within a started session, commands that ride the remote-control stream (input, clipboard, block-input and privacy-screen toggles, keyframe requests, capture-setting changes, and session close) travel over the WebSocket relay, which pairs the two sockets and forwards bytes without evaluating permissions per command. The server gates that traffic at session start today, and per-command server-side enforcement is planned. Actions that travel over the SignalR hub instead of the stream are checked on the server on every call: the **Ctrl+Alt+Del** invocation against `device.ctrl-alt-del.send`, and terminal input, chat, and file operations against their own permissions.
+Within a started session, commands that ride the remote-control stream (input, keyframe requests, capture-setting changes, and session close) travel over the WebSocket relay, which pairs the two sockets and forwards bytes without evaluating permissions per command. The server gates that traffic at session start today, and per-command server-side enforcement is planned. Actions that travel over the SignalR hub instead of the stream are checked on the server on every call: the **Ctrl+Alt+Del** invocation against `device.ctrl-alt-del.send`, and terminal input, chat, and file operations against their own permissions.
+
+The **Block User Input**, clipboard, and **Privacy Screen** controls no longer appear in the web viewer. The permissions that used to gate them, `device.remote-control.block-input`, `device.clipboard.read`, `device.clipboard.write`, and `device.remote-control.privacy-screen`, are no longer in the catalog, because the server never enforced them. The desktop viewer still shows most of these controls.
 
 ## VNC Relay
 

@@ -149,7 +149,7 @@ Both examples above omit `permissions`, and that field decides what the link can
   "deviceId": "<device-guid>",
   "tenantId": "<tenant-guid>",
   "userId": "<user-guid>",
-  "permissions": ["device.read", "device.remote-control.connect", "device.remote-control.interact"]
+  "permissions": ["device.read", "device.remote-control.connect"]
 }
 ```
 
